@@ -9,9 +9,9 @@ import { flushQueue, listQueued, QUEUE_EVENT } from '@/lib/offline-queue';
  * soon as the device is back online.
  */
 export function OfflineBanner() {
-    const [online, setOnline] = useState(() =>
-        typeof navigator === 'undefined' ? true : navigator.onLine,
-    );
+    // Start "online" on both server and client so SSR markup matches; the
+    // real state is read after mount (Node's global navigator has no onLine).
+    const [online, setOnline] = useState(true);
     const [queued, setQueued] = useState(0);
     const [sending, setSending] = useState(false);
 
@@ -52,7 +52,8 @@ export function OfflineBanner() {
         window.addEventListener('online', up);
         window.addEventListener('offline', down);
         window.addEventListener(QUEUE_EVENT, changed);
-        // eslint-disable-next-line react-hooks/set-state-in-effect -- initial read of the IndexedDB outbox
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- sync real connection state after hydration
+        setOnline(navigator.onLine !== false);
         void refresh();
         void send();
 
