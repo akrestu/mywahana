@@ -67,7 +67,7 @@ function NavGroup({
                 />
             )}
             {group.label && (
-                <SidebarGroupLabel className="h-auto px-3 pt-3.5 pb-1 text-[11px] font-bold tracking-[0.12em] text-muted-foreground uppercase">
+                <SidebarGroupLabel className="h-auto px-3 pt-3.5 pb-1 text-[11px] font-bold tracking-[0.1em] text-muted-foreground uppercase">
                     {group.label}
                 </SidebarGroupLabel>
             )}
@@ -94,7 +94,7 @@ function NavGroup({
                                     'h-10 gap-2.5 rounded-[12px] px-3 text-sm transition-colors',
                                     active
                                         ? 'bg-primary font-semibold text-primary-foreground hover:bg-primary hover:text-primary-foreground data-[active=true]:bg-primary data-[active=true]:text-primary-foreground'
-                                        : 'font-medium text-sidebar-foreground hover:bg-background',
+                                        : 'font-medium text-sidebar-foreground hover:bg-muted',
                                 )}
                             >
                                 <Link
@@ -102,15 +102,13 @@ function NavGroup({
                                     prefetch="mount"
                                     onClick={() => isMobile && setOpenMobile(false)}
                                 >
-                                    {active && (
-                                        <span
-                                            aria-hidden
-                                            className="size-1.5 shrink-0 rounded-full bg-accent group-data-[collapsible=icon]:hidden"
-                                        />
-                                    )}
                                     {item.icon && (
-                                        <span className="relative hidden shrink-0 group-data-[collapsible=icon]:block">
-                                            <item.icon className="size-4" />
+                                        <span className="relative shrink-0">
+                                            <item.icon
+                                                className="size-[18px]"
+                                                strokeWidth={1.8}
+                                                aria-hidden
+                                            />
                                             {badge !== undefined &&
                                                 badge !== 0 && (
                                                     <span

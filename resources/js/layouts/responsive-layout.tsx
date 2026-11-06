@@ -3,6 +3,7 @@ import { AlertTriangle, BedDouble, BookOpen, Building2, ClipboardCheck, Clipboar
 import type { LucideIcon } from 'lucide-react';
 import { useState  } from 'react';
 import type {ReactNode} from 'react';
+import { AppearanceSwitch } from '@/components/appearance-switch';
 import { AppearanceToggleButton } from '@/components/appearance-toggle-button';
 import { BottomNav, isFocusedFlow } from '@/components/bottom-nav';
 import { CommandPalette } from '@/components/command-palette';
@@ -353,7 +354,7 @@ export default function ResponsiveLayout({ children, title, showBack, backHref }
     return (
         <SidebarProvider defaultOpen={sidebarOpen ?? true}>
             {/* ── Desktop sidebar (hidden on mobile) ── */}
-            <Sidebar collapsible="icon" className="hidden lg:flex">
+            <Sidebar collapsible="icon" className="hidden border-r border-border lg:flex">
                 <SidebarHeader className="px-3.5 pt-5 pb-2 group-data-[collapsible=icon]:px-3">
                     <SidebarMenu>
                         <SidebarMenuItem>
@@ -365,7 +366,10 @@ export default function ResponsiveLayout({ children, title, showBack, backHref }
                             >
                                 <Link href={dashboardUrl} prefetch="mount">
                                     <img src="/logo.png" alt="Logo PT.WBK" className="size-8 shrink-0 object-contain" />
-                                    <span className="text-[15px] font-extrabold group-data-[collapsible=icon]:hidden">MyWahana</span>
+                                    <span className="flex min-w-0 flex-col group-data-[collapsible=icon]:hidden">
+                                        <span className="text-base font-extrabold tracking-[-0.01em]">MyWahana</span>
+                                        <span className="truncate text-[11px] font-normal text-muted-foreground">Your Digital Assistance</span>
+                                    </span>
                                     {isAdmin && (
                                         <span className="ml-auto rounded-full bg-primary px-[7px] py-[3px] text-[10px] font-bold text-accent group-data-[collapsible=icon]:hidden dark:text-primary-foreground">
                                             ADMIN
@@ -381,7 +385,8 @@ export default function ResponsiveLayout({ children, title, showBack, backHref }
                     <NavMain groups={mainNavGroups} />
                 </SidebarContent>
 
-                <SidebarFooter className="gap-2 border-t border-sidebar-border px-3.5 pt-3 pb-4 group-data-[collapsible=icon]:px-3">
+                <SidebarFooter className="gap-3 px-3.5 pt-6 pb-5 group-data-[collapsible=icon]:px-3">
+                    <AppearanceSwitch className="group-data-[collapsible=icon]:hidden" />
                     <NavUser />
                 </SidebarFooter>
             </Sidebar>
@@ -410,7 +415,6 @@ export default function ResponsiveLayout({ children, title, showBack, backHref }
                                 </button>
                             </>
                         )}
-                        <AppearanceToggleButton />
                         <NotificationBell />
                     </div>
                 </header>

@@ -274,17 +274,18 @@ export default function AdminIndex({
 
             <div className="space-y-4 pb-10">
 
-                {/* ① PAGE TITLE */}
-                <div className="flex items-start justify-between gap-2">
-                    <div>
-                        <p className="text-[13px] text-muted-foreground capitalize">{new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' })}{overview ? ` · ${overview.employees.toLocaleString('id-ID')} karyawan` : ''}</p>
-                        <h1 className="mt-1 text-[30px] leading-tight font-extrabold tracking-tight">Ringkasan lintas modul</h1>
-                        <p className="text-xs text-muted-foreground mt-0.5">
+                {/* ① HERO (gaya PAKDE) */}
+                <section className="relative isolate -mx-4 -mt-4 flex min-h-44 flex-col justify-end overflow-hidden bg-[#30485F] px-5 pt-10 pb-6 text-white lg:mx-0 lg:mt-0 lg:min-h-56 lg:rounded-[28px] lg:px-7 lg:py-6">
+                    <img src="/images/mountain.jpg" alt="" className="absolute inset-0 -z-10 size-full object-cover object-[62%_70%] lg:object-[60%_64%]" />
+                    <div className="flex flex-col gap-1 lg:gap-1.5">
+                        <p className="text-[13px] font-medium capitalize">{new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' })}{overview ? ` · ${overview.employees.toLocaleString('id-ID')} karyawan` : ''}</p>
+                        <h1 className="text-[28px] leading-[1.1] font-extrabold tracking-[-0.025em] lg:text-[34px]">Ringkasan lintas modul</h1>
+                        <p className="text-[13px] font-medium text-white/85">
                             {BULAN_NAMES[filter.bulan - 1]} {filter.tahun}
                             {filter.site !== 'all' && <span> · {sites.find(s => s.value === filter.site)?.label ?? filter.site}</span>}
                         </p>
                     </div>
-                </div>
+                </section>
 
                 <FilterBar filter={filter} sites={sites} jabatanOptions={jabatan_options} adminSite={admin_site} />
 
