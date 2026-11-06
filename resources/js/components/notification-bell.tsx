@@ -52,7 +52,10 @@ function useIsDesktop(): boolean {
  * (vaul, follows the finger) and a popover under the bell on desktop; both
  * skip the full-screen overlay and body scroll lock a side sheet needs.
  */
-export function NotificationBell({ className }: { className?: string } = {}) {
+export function NotificationBell({
+    className,
+    side = 'bottom',
+}: { className?: string; side?: 'bottom' | 'right' } = {}) {
     const { notifications, unread_notifications_count } = usePage<{
         notifications: Notif[];
         unread_notifications_count: number;
@@ -216,8 +219,9 @@ export function NotificationBell({ className }: { className?: string } = {}) {
                 <Popover open={open} onOpenChange={setOpen}>
                     <PopoverTrigger asChild>{bell}</PopoverTrigger>
                     <PopoverContent
+                        side={side}
                         align="end"
-                        sideOffset={8}
+                        sideOffset={side === 'right' ? 16 : 8}
                         className="flex max-h-[70vh] w-[380px] flex-col gap-0 overflow-hidden p-0"
                     >
                         <div className="flex items-center justify-between gap-3 px-4 pt-4 pb-3">

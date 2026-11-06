@@ -277,6 +277,7 @@ export default function AdminIndex({
                 {/* ① HERO (gaya PAKDE) */}
                 <section className="relative isolate -mx-4 -mt-4 flex min-h-44 flex-col justify-end overflow-hidden bg-[#30485F] px-5 pt-10 pb-6 text-white lg:mx-0 lg:mt-0 lg:min-h-56 lg:rounded-[28px] lg:px-7 lg:py-6">
                     <img src="/images/mountain.jpg" alt="" className="absolute inset-0 -z-10 size-full object-cover object-[62%_70%] lg:object-[60%_64%]" />
+                    <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(to_bottom,rgba(0,0,0,0)_45%,rgba(0,0,0,0.55)_100%)]" />
                     <div className="flex flex-col gap-1 lg:gap-1.5">
                         <p className="text-[13px] font-medium capitalize">{new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' })}{overview ? ` · ${overview.employees.toLocaleString('id-ID')} karyawan` : ''}</p>
                         <h1 className="text-[28px] leading-[1.1] font-extrabold tracking-[-0.025em] lg:text-[34px]">Ringkasan lintas modul</h1>

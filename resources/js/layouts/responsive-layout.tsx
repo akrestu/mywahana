@@ -13,7 +13,6 @@ import { NotificationBell } from '@/components/notification-bell';
 import { OfflineBanner } from '@/components/offline-banner';
 import { AdminTableSkeleton, ModuleSkeleton } from '@/components/patterns/skeletons';
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
-import { Separator } from '@/components/ui/separator';
 import {
     Sidebar,
     SidebarContent,
@@ -386,7 +385,22 @@ export default function ResponsiveLayout({ children, title, showBack, backHref }
                 </SidebarContent>
 
                 <SidebarFooter className="gap-3 px-3.5 pt-6 pb-5 group-data-[collapsible=icon]:px-3">
-                    <AppearanceSwitch className="group-data-[collapsible=icon]:hidden" />
+                    <div className="flex items-center gap-1 group-data-[collapsible=icon]:flex-col">
+                        <AppearanceSwitch compact className="mr-auto group-data-[collapsible=icon]:hidden" />
+                        {!isAdmin && (
+                            <button
+                                type="button"
+                                onClick={() => setSearchOpen(true)}
+                                aria-label="Cari (Ctrl K)"
+                                title="Cari (Ctrl K)"
+                                className="flex size-9 items-center justify-center rounded-full text-foreground transition-colors outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+                            >
+                                <Search className="size-[18px]" strokeWidth={1.8} />
+                            </button>
+                        )}
+                        <NotificationBell side="right" />
+                        <SidebarTrigger className="size-9 rounded-full" />
+                    </div>
                     <NavUser />
                 </SidebarFooter>
             </Sidebar>
@@ -394,30 +408,6 @@ export default function ResponsiveLayout({ children, title, showBack, backHref }
             {/* ── Main content area ── */}
             <SidebarInset>
                 <OfflineBanner />
-                {/* Desktop top bar (hidden on mobile) */}
-                <header className="hidden h-16 shrink-0 items-center gap-2 border-b border-sidebar-border/50 px-6 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12 lg:flex">
-                    <SidebarTrigger className="-ml-1" />
-                    <Separator orientation="vertical" className="mx-1 h-4" />
-                    <span className="text-sm font-medium text-muted-foreground">
-                        {title ?? 'MyWahana'}
-                    </span>
-                    <div className="ml-auto flex items-center gap-1">
-                        {!isAdmin && (
-                            <>
-                                <button
-                                    type="button"
-                                    onClick={() => setSearchOpen(true)}
-                                    className="mr-1 flex h-9 w-64 items-center gap-2 rounded-full bg-muted px-3.5 text-sm text-muted-foreground transition-colors hover:bg-border/60"
-                                >
-                                    <Search className="size-4" />
-                                    <span className="flex-1 text-left">Cari…</span>
-                                    <kbd className="rounded-md bg-card px-1.5 py-0.5 text-[11px] font-semibold">Ctrl K</kbd>
-                                </button>
-                            </>
-                        )}
-                        <NotificationBell />
-                    </div>
-                </header>
 
                 {/* Mobile header — Beranda draws its own hero instead */}
                 {!immersive && <MobileHeader
