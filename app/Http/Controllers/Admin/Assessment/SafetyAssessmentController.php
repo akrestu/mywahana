@@ -47,7 +47,7 @@ class SafetyAssessmentController extends AssessmentResultController
 
     public function index(Request $request)
     {
-        $deptStats = AssessmentSession::completed()
+        $deptStats = $this->siteSessions()
             ->selectRaw('departemen, COUNT(*) as total, SUM(passed) as lulus')
             ->groupBy('departemen')
             ->orderBy('departemen')

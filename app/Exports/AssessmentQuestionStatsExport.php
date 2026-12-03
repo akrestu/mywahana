@@ -11,7 +11,8 @@ use Maatwebsite\Excel\Concerns\WithMultipleSheets;
 
 class AssessmentQuestionStatsExport implements WithMultipleSheets
 {
-    public function __construct(private readonly bool $isHr = false) {}
+    /** @param  string|null  $site  Batasi statistik ke jawaban user di site ini (null = semua site). */
+    public function __construct(private readonly bool $isHr = false, private readonly ?string $site = null) {}
 
     public function sheets(): array
     {
@@ -22,6 +23,7 @@ class AssessmentQuestionStatsExport implements WithMultipleSheets
     private function safetySheets(): array
     {
         $stats = AssessmentSessionQuestion::query()
+            ->when($this->site, fn ($q, $site) => $q->whereHas('session.user', fn ($u) => $u->assignedToSite($site)))
             ->selectRaw('assessment_question_id, COUNT(*) as ditampilkan, SUM(CASE WHEN jawaban_user IS NOT NULL THEN 1 ELSE 0 END) as dijawab, SUM(CASE WHEN is_correct = 1 THEN 1 ELSE 0 END) as benar')
             ->groupBy('assessment_question_id')
             ->get()
@@ -45,6 +47,7 @@ class AssessmentQuestionStatsExport implements WithMultipleSheets
     private function hrSheets(): array
     {
         $stats = HrAssessmentSessionQuestion::query()
+            ->when($this->site, fn ($q, $site) => $q->whereHas('session.user', fn ($u) => $u->assignedToSite($site)))
             ->selectRaw('hr_assessment_question_id, COUNT(*) as ditampilkan, SUM(CASE WHEN jawaban_user IS NOT NULL THEN 1 ELSE 0 END) as dijawab, SUM(CASE WHEN is_correct = 1 THEN 1 ELSE 0 END) as benar')
             ->groupBy('hr_assessment_question_id')
             ->get()

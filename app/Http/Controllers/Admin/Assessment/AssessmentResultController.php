@@ -57,7 +57,7 @@ abstract class AssessmentResultController extends Controller
         $this->prepareLargeExport();
 
         return Excel::download(
-            new AssessmentQuestionStatsExport(isHr: $this->inductionType() === 'hr'),
+            new AssessmentQuestionStatsExport(isHr: $this->inductionType() === 'hr', site: $this->currentAdminSite()),
             'analisa-soal-'.$this->exportFilename().'-'.now()->format('Ymd').'.xlsx',
         );
     }
@@ -107,6 +107,7 @@ abstract class AssessmentResultController extends Controller
             ->where('status', 'completed')
             ->latest('completed_at');
 
+        $this->scopeSessionsToAdminSite($request, $query);
         $this->applyUserSearch($query, $request);
 
         if ($request->filled('passed')) {
@@ -120,9 +121,9 @@ abstract class AssessmentResultController extends Controller
 
     protected function summary(): array
     {
-        $completed = fn () => $this->sessionModel()::completed();
+        $completed = fn () => $this->siteSessions();
         $totalCompleted = $completed()->count();
-        $totalNonAdmin = User::where('is_admin', false)->count();
+        $totalNonAdmin = $this->siteUsers()->count();
 
         return [
             'total' => $totalCompleted,
@@ -137,7 +138,7 @@ abstract class AssessmentResultController extends Controller
 
     protected function monthlyTrend()
     {
-        return $this->sessionModel()::completed()
+        return $this->siteSessions()
             ->selectRaw($this->monthSelect('completed_at').', COUNT(*) as total, SUM(passed) as lulus')
             ->where('completed_at', '>=', now()->subMonths(5)->startOfMonth())
             ->groupBy('month')
@@ -157,6 +158,7 @@ abstract class AssessmentResultController extends Controller
     protected function weakQuestions(string $questionForeignKey, string $questionColumns, \Closure $extra)
     {
         return $this->sessionQuestionModel()::with('question:'.$questionColumns)
+            ->when($this->currentAdminSite(), fn ($q) => $q->whereIn($this->sessionForeignKey(), $this->siteSessions()->select('id')))
             ->selectRaw("{$questionForeignKey}, COUNT(*) as total_attempt, SUM(CASE WHEN is_correct=0 THEN 1 ELSE 0 END) as total_salah")
             ->groupBy($questionForeignKey)
             ->orderByDesc('total_salah')
@@ -180,7 +182,7 @@ abstract class AssessmentResultController extends Controller
      */
     protected function uncoveredUsers(array $columns, array $orderBy)
     {
-        $query = User::where('is_admin', false)
+        $query = $this->siteUsers()
             ->whereNotIn('id', $this->sessionModel()::completed()->select('user_id')->distinct())
             ->select($columns);
 
@@ -200,13 +202,13 @@ abstract class AssessmentResultController extends Controller
     protected function attendanceSummary(array $columns, array $orderBy): array
     {
         $type = $this->inductionType();
-        $totalNonAdmin = User::where('is_admin', false)->count();
+        $totalNonAdmin = $this->siteUsers()->count();
         $tercatat = InductionAttendance::where('type', $type)
-            ->whereHas('user', fn ($q) => $q->where('is_admin', false))
+            ->whereIn('user_id', $this->siteUsers()->select('id'))
             ->distinct('user_id')
             ->count('user_id');
 
-        $belum = User::where('is_admin', false)
+        $belum = $this->siteUsers()
             ->whereNotIn('id', InductionAttendance::where('type', $type)->select('user_id'))
             ->select($columns);
 
@@ -218,6 +220,7 @@ abstract class AssessmentResultController extends Controller
             'total_tercatat' => $tercatat,
             'belum_tercatat' => max(0, $totalNonAdmin - $tercatat),
             'records' => InductionAttendance::where('type', $type)
+                ->when($this->currentAdminSite(), fn ($q) => $q->whereIn('user_id', $this->siteUsers()->select('id')))
                 ->with('user:'.implode(',', $columns))
                 ->latest('attended_at')
                 ->limit(50)
@@ -229,6 +232,25 @@ abstract class AssessmentResultController extends Controller
                 ]),
             'belum_users' => $belum->get(),
         ];
+    }
+
+    /** Site admin yang login (null = admin pusat, lihat semua site). */
+    protected function currentAdminSite(): ?string
+    {
+        return request()->user()?->site ?: null;
+    }
+
+    /** Karyawan non-admin, dibatasi ke site admin bila admin terikat site. */
+    protected function siteUsers(): Builder
+    {
+        return User::where('is_admin', false)
+            ->when($this->currentAdminSite(), fn ($q, $site) => $q->assignedToSite($site));
+    }
+
+    /** Sesi selesai, dibatasi ke user di site admin bila admin terikat site. */
+    protected function siteSessions(): Builder
+    {
+        return $this->scopeSessionsToAdminSite(request(), $this->sessionModel()::completed());
     }
 
     /**
@@ -285,7 +307,7 @@ abstract class AssessmentResultController extends Controller
     /**
      * Batasi query sesi ke user di site admin (jika admin terikat site).
      */
-    private function scopeSessionsToAdminSite(Request $request, Builder $query): Builder
+    protected function scopeSessionsToAdminSite(Request $request, Builder $query): Builder
     {
         if ($adminSite = $request->user()->site) {
             $query->whereHas('user', fn ($q) => $q->assignedToSite($adminSite));
