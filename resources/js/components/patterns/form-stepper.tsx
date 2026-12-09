@@ -61,7 +61,7 @@ export function FormStepper({
                     aria-live="polite"
                     className={
                         missing.length
-                            ? 'mx-auto w-fit max-w-full basis-auto rounded-2xl bg-card px-3.5 py-2 text-center text-[13px] text-muted-foreground shadow-[0_4px_16px_oklch(0.191_0_0/0.08)] dark:border'
+                            ? '-mt-2 w-full basis-full bg-background py-1.5 text-center text-[13px] leading-snug text-muted-foreground'
                             : 'sr-only'
                     }
                 >
