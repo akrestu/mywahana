@@ -7,8 +7,8 @@ export type User = {
     departemen?: string | null;
     site?: string | null;
     is_admin?: boolean;
-    /** Admin modules held (safety, hr, system); empty for non-admins. */
-    admin_modules?: string[];
+    /** Admin permission keys, e.g. safety.laporan-bahaya.manage (see config/admin-features.php). */
+    permissions?: string[];
     avatar?: string;
     avatar_url?: string | null;
     email_verified_at: string | null;

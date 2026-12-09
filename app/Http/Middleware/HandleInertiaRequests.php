@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Models\UserBadge;
 use App\Services\InboxService;
+use App\Support\AdminFeatures;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Middleware;
@@ -45,12 +46,16 @@ class HandleInertiaRequests extends Middleware
             'name' => config('app.name'),
             'auth' => [
                 'user' => $user ? array_merge($user->toArray(), [
-                    'admin_modules' => $user->adminModules(),
+                    'permissions' => $user->adminPermissions(),
                     'avatar_url' => $user->avatar && Storage::disk('public')->exists($user->avatar)
                         ? Storage::disk('public')->url($user->avatar)
                         : null,
                 ]) : null,
             ],
+            // Menu admin dari katalog fitur, disaring per izin.
+            'admin_menu' => fn () => $user?->is_admin
+                ? AdminFeatures::menuFor($user->adminPermissions())
+                : [],
             'notifications' => fn () => $user
                 ? $user->notifications()->latest()->take(15)->get()->map(fn ($n) => [
                     'id' => $n->id,

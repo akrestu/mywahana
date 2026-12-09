@@ -62,6 +62,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { useCan } from '@/hooks/use-can';
 import { DEPTS, fmtMonth } from '@/lib/constants';
 import { cn } from '@/lib/utils';
 
@@ -174,6 +175,10 @@ export type AssessmentConfig = {
     deleteRoute?: string;
     batchDeleteRoute?: string;
     deleteRangeRoute?: string;
+    /** Permission needed for delete controls, e.g. safety.assessment.manage. */
+    managePermission: string;
+    /** Permission to open the question bank, e.g. safety.question-bank.view. */
+    questionsPermission: string;
 };
 
 export type Props = {
@@ -205,8 +210,16 @@ export default function AssessmentMonitor({
     weak_questions,
     uncovered_users,
     attendance_summary,
-    config,
+    config: baseConfig,
 }: Props & { config: AssessmentConfig }) {
+    // Without the manage permission the delete routes are dropped, which hides
+    // row/batch/range delete (each control renders only when its route is set).
+    const can = useCan();
+    const canManage = can(baseConfig.managePermission);
+    const canOpenQuestions = can(baseConfig.questionsPermission);
+    const config: AssessmentConfig = canManage
+        ? baseConfig
+        : { ...baseConfig, deleteRoute: undefined, batchDeleteRoute: undefined, deleteRangeRoute: undefined };
     const [search, setSearch] = useState(filters.search ?? '');
     const [showWeak, setShowWeak] = useState(false);
     const [showUncovered, setShowUncovered] = useState(false);
@@ -343,12 +356,14 @@ export default function AssessmentMonitor({
                     description={config.subtitle}
                 />
                 <div className="flex flex-wrap gap-2">
-                    <Link
-                        href={config.manageQuestionsUrl}
-                        className={adminButton}
-                    >
-                        <FileQuestion /> Bank soal
-                    </Link>
+                    {canOpenQuestions && (
+                        <Link
+                            href={config.manageQuestionsUrl}
+                            className={adminButton}
+                        >
+                            <FileQuestion /> Bank soal
+                        </Link>
+                    )}
                     <a href={exportUrl} className={adminButton}>
                         <Download /> Ekspor Excel
                     </a>

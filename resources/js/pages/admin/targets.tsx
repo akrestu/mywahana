@@ -21,6 +21,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { useCan } from '@/hooks/use-can';
 import { cn } from '@/lib/utils';
 
 type Target = {
@@ -86,6 +87,10 @@ const TARGET_COLUMNS: {
 ];
 
 export default function AdminTargets({ targets, users, filters, sites }: Props) {
+    const can = useCan();
+    const canManage = can('safety.targets.manage');
+    // Level karyawan diubah lewat route pengguna (system.users.manage).
+    const canChangeLevel = can('system.users.manage');
     const [editTarget, setEditTarget] = useState<
         Record<string, Record<TargetField, string>>
     >(() =>
@@ -217,6 +222,7 @@ export default function AdminTargets({ targets, users, filters, sites }: Props) 
                                                         max={c.max}
                                                         aria-label={`${c.label} — ${lv?.label ?? t.level}`}
                                                         disabled={disabled}
+                                                        readOnly={!canManage}
                                                         value={
                                                             disabled
                                                                 ? '0'
@@ -248,19 +254,21 @@ export default function AdminTargets({ targets, users, filters, sites }: Props) 
                                             );
                                         })}
                                         <td className="text-right">
-                                            <Button
-                                                size="sm"
-                                                variant={
-                                                    isDirty(t)
-                                                        ? 'default'
-                                                        : 'outline'
-                                                }
-                                                onClick={() =>
-                                                    saveTarget(t.level)
-                                                }
-                                            >
-                                                Simpan
-                                            </Button>
+                                            {canManage && (
+                                                <Button
+                                                    size="sm"
+                                                    variant={
+                                                        isDirty(t)
+                                                            ? 'default'
+                                                            : 'outline'
+                                                    }
+                                                    onClick={() =>
+                                                        saveTarget(t.level)
+                                                    }
+                                                >
+                                                    Simpan
+                                                </Button>
+                                            )}
                                         </td>
                                     </tr>
                                 );
@@ -402,8 +410,9 @@ export default function AdminTargets({ targets, users, filters, sites }: Props) 
                                                                     on
                                                                 }
                                                                 disabled={
+                                                                    !canChangeLevel ||
                                                                     savingUser ===
-                                                                    u.id
+                                                                        u.id
                                                                 }
                                                                 onClick={() =>
                                                                     !on &&

@@ -38,6 +38,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { useCan } from '@/hooks/use-can';
 
 type JsaRecord = {
     id: number;
@@ -113,6 +114,7 @@ export default function AdminKomunikasiJsa({
     summary,
     sites,
 }: Props) {
+    const canManage = useCan()('safety.komunikasi-jsa.manage');
     const [search, setSearch] = useState(filters.search ?? '');
     const [toDelete, setToDelete] = useState<JsaRecord | null>(null);
     const [deleting, setDeleting] = useState(false);
@@ -222,14 +224,16 @@ export default function AdminKomunikasiJsa({
                         <a href={exportUrl} className={adminButton}>
                             <Download /> Ekspor Excel
                         </a>
-                        <MoreMenu>
-                            <DropdownMenuItem
-                                variant="destructive"
-                                onSelect={() => setShowDeleteRange(true)}
-                            >
-                                <Lock /> Hapus rentang tanggal
-                            </DropdownMenuItem>
-                        </MoreMenu>
+                        {canManage && (
+                            <MoreMenu>
+                                <DropdownMenuItem
+                                    variant="destructive"
+                                    onSelect={() => setShowDeleteRange(true)}
+                                >
+                                    <Lock /> Hapus rentang tanggal
+                                </DropdownMenuItem>
+                            </MoreMenu>
+                        )}
                     </div>
                 </div>
 
@@ -319,8 +323,12 @@ export default function AdminKomunikasiJsa({
                         </SelectTrigger>
                         <SelectContent>
                             <SelectItem value="all">Shift: semua</SelectItem>
-                            <SelectItem value="siang">Shift I · Siang</SelectItem>
-                            <SelectItem value="malam">Shift II · Malam</SelectItem>
+                            <SelectItem value="siang">
+                                Shift I · Siang
+                            </SelectItem>
+                            <SelectItem value="malam">
+                                Shift II · Malam
+                            </SelectItem>
                         </SelectContent>
                     </Select>
                     <DateRangeFilter
@@ -330,14 +338,19 @@ export default function AdminKomunikasiJsa({
                     />
                 </FilterBar>
 
-                <SelectionBar count={selectedIds.size} onClear={clearSelection}>
-                    <SelectionAction
-                        onClick={() => setShowBatchConfirm(true)}
-                        disabled={batchDeleting}
+                {canManage && (
+                    <SelectionBar
+                        count={selectedIds.size}
+                        onClear={clearSelection}
                     >
-                        <Trash2 /> Hapus
-                    </SelectionAction>
-                </SelectionBar>
+                        <SelectionAction
+                            onClick={() => setShowBatchConfirm(true)}
+                            disabled={batchDeleting}
+                        >
+                            <Trash2 /> Hapus
+                        </SelectionAction>
+                    </SelectionBar>
+                )}
 
                 <TableCard
                     footer={
@@ -358,19 +371,23 @@ export default function AdminKomunikasiJsa({
                         <DataTable className="min-w-[980px]">
                             <thead>
                                 <tr className={theadRowClass}>
-                                    <th className="w-12">
-                                        <Checkbox
-                                            checked={
-                                                allSelected
-                                                    ? true
-                                                    : selectedIds.size > 0
-                                                      ? 'indeterminate'
-                                                      : false
-                                            }
-                                            onCheckedChange={toggleSelectAll}
-                                            aria-label="Pilih semua di halaman ini"
-                                        />
-                                    </th>
+                                    {canManage && (
+                                        <th className="w-12">
+                                            <Checkbox
+                                                checked={
+                                                    allSelected
+                                                        ? true
+                                                        : selectedIds.size > 0
+                                                          ? 'indeterminate'
+                                                          : false
+                                                }
+                                                onCheckedChange={
+                                                    toggleSelectAll
+                                                }
+                                                aria-label="Pilih semua di halaman ini"
+                                            />
+                                        </th>
+                                    )}
                                     <th>Tanggal</th>
                                     <th>Dokumen</th>
                                     <th>Pelapor</th>
@@ -397,15 +414,19 @@ export default function AdminKomunikasiJsa({
                                             key={record.id}
                                             className={rowClass(selected)}
                                         >
-                                            <td>
-                                                <Checkbox
-                                                    checked={selected}
-                                                    onCheckedChange={() =>
-                                                        toggleSelect(record.id)
-                                                    }
-                                                    aria-label={`Pilih form ${record.judul_dokumen}`}
-                                                />
-                                            </td>
+                                            {canManage && (
+                                                <td>
+                                                    <Checkbox
+                                                        checked={selected}
+                                                        onCheckedChange={() =>
+                                                            toggleSelect(
+                                                                record.id,
+                                                            )
+                                                        }
+                                                        aria-label={`Pilih form ${record.judul_dokumen}`}
+                                                    />
+                                                </td>
+                                            )}
                                             <td className="tabular whitespace-nowrap text-muted-foreground">
                                                 {new Date(
                                                     record.tanggal,
@@ -428,7 +449,11 @@ export default function AdminKomunikasiJsa({
                                                 </span>
                                                 {record.team_leader && (
                                                     <span className="block max-w-[160px] truncate text-xs text-muted-foreground">
-                                                        TL {record.team_leader.name}
+                                                        TL{' '}
+                                                        {
+                                                            record.team_leader
+                                                                .name
+                                                        }
                                                     </span>
                                                 )}
                                             </td>
@@ -454,18 +479,20 @@ export default function AdminKomunikasiJsa({
                                                     {status.label}
                                                 </Badge>
                                             </td>
-                                            <td className="text-right">
-                                                <button
-                                                    type="button"
-                                                    className="inline-flex size-8 items-center justify-center rounded-[10px] text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
-                                                    aria-label={`Hapus form ${record.judul_dokumen}`}
-                                                    onClick={() =>
-                                                        setToDelete(record)
-                                                    }
-                                                >
-                                                    <Trash2 className="size-4" />
-                                                </button>
-                                            </td>
+                                            {canManage && (
+                                                <td className="text-right">
+                                                    <button
+                                                        type="button"
+                                                        className="inline-flex size-8 items-center justify-center rounded-[10px] text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
+                                                        aria-label={`Hapus form ${record.judul_dokumen}`}
+                                                        onClick={() =>
+                                                            setToDelete(record)
+                                                        }
+                                                    >
+                                                        <Trash2 className="size-4" />
+                                                    </button>
+                                                </td>
+                                            )}
                                         </tr>
                                     );
                                 })}

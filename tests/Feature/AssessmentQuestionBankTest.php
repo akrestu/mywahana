@@ -90,8 +90,7 @@ test('HR export and template can update an existing question by ID', function ()
 });
 
 test('batch delete only removes selected safety and HR questions', function () {
-    $admin = new User(['name' => 'Admin', 'is_admin' => true]);
-    $admin->id = 1;
+    $admin = User::factory()->create(['name' => 'Admin', 'is_admin' => true, 'site' => null]);
     $safetySelected = safetyQuestion('Safety terpilih');
     $safetyKept = safetyQuestion('Safety disimpan');
     $hrSelected = hrQuestion('HR terpilih');
@@ -111,8 +110,7 @@ test('batch delete only removes selected safety and HR questions', function () {
 });
 
 test('batch delete rejects unknown IDs without removing valid questions', function () {
-    $admin = new User(['name' => 'Admin', 'is_admin' => true]);
-    $admin->id = 1;
+    $admin = User::factory()->create(['name' => 'Admin', 'is_admin' => true, 'site' => null]);
     $safety = safetyQuestion('Tetap ada');
     $hr = hrQuestion('Tetap ada');
 

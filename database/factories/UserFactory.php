@@ -5,9 +5,12 @@ namespace Database\Factories;
 use App\Enums\TeamRole;
 use App\Models\Team;
 use App\Models\User;
+use App\Support\AdminFeatures;
 use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use Spatie\Permission\Models\Permission;
 
 /**
  * @extends Factory<User>
@@ -59,6 +62,15 @@ class UserFactory extends Factory
             ]);
 
             $user->switchTeam($team);
+
+            // Admin dari factory menjadi Super Admin agar test lama tetap punya
+            // akses penuh; test yang butuh peran lain memanggil syncRoles().
+            if ($user->is_admin) {
+                if (Permission::count() === 0) {
+                    Artisan::call('admin:sync-permissions');
+                }
+                $user->syncRoles([AdminFeatures::superAdminRole()]);
+            }
         });
     }
 

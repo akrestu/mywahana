@@ -136,7 +136,7 @@ class LaporanBahayaController extends Controller
     {
         $user = $request->user();
         abort_unless(
-            $user->hasAdminModule('safety')
+            $user->can('safety.laporan-bahaya.view')
                 || $user->id === $laporanBahaya->user_id
                 || $user->id === $laporanBahaya->pic_user_id,
             403
@@ -145,7 +145,7 @@ class LaporanBahayaController extends Controller
         $laporanBahaya->load('user', 'pic', 'reviews.user');
 
         $backUrl = '/laporan-bahaya';
-        if ($user->hasAdminModule('safety') && $request->query('ref') === 'admin') {
+        if ($user->can('safety.laporan-bahaya.view') && $request->query('ref') === 'admin') {
             $backUrl = '/admin/laporan-bahaya';
         }
 
@@ -213,7 +213,7 @@ class LaporanBahayaController extends Controller
     public function exportPdf(Request $request, LaporanBahaya $laporanBahaya)
     {
         abort_unless(
-            $request->user()->hasAdminModule('safety')
+            $request->user()->can('safety.laporan-bahaya.view')
                 || $request->user()->id === $laporanBahaya->user_id
                 || $request->user()->id === $laporanBahaya->pic_user_id,
             403

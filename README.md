@@ -63,6 +63,7 @@ php artisan webpush:vapid      # isi VAPID_* di .env
 # sesuaikan kredensial database di .env
 
 php artisan migrate --seed
+php artisan admin:sync-permissions   # izin & peran admin dari config/admin-features.php (jalankan juga setiap deploy)
 php artisan storage:link
 npm run build
 ```

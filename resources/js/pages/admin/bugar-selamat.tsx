@@ -1,5 +1,11 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { ChevronLeft, ChevronRight, Download, Lock, Trash2 } from 'lucide-react';
+import {
+    ChevronLeft,
+    ChevronRight,
+    Download,
+    Lock,
+    Trash2,
+} from 'lucide-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { AdminTitle } from '@/components/admin/admin-title';
@@ -40,6 +46,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { useCan } from '@/hooks/use-can';
 import { cn } from '@/lib/utils';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -653,6 +660,7 @@ function DaftarView({
     summary,
     sites,
 }: Extract<Props, { view: 'daftar' }>) {
+    const canManage = useCan()('safety.bugar-selamat.manage');
     const [search, setSearch] = useState(filters.search ?? '');
     const [toDelete, setToDelete] = useState<BugarRecord | null>(null);
     const [deleting, setDeleting] = useState(false);
@@ -818,25 +826,32 @@ function DaftarView({
                         <a href={exportUrl} className={adminButton}>
                             <Download /> Ekspor Excel
                         </a>
-                        <MoreMenu>
-                            <DropdownMenuItem
-                                variant="destructive"
-                                onSelect={() => setShowDeleteRange(true)}
-                            >
-                                <Lock /> Hapus rentang tanggal
-                            </DropdownMenuItem>
-                        </MoreMenu>
+                        {canManage && (
+                            <MoreMenu>
+                                <DropdownMenuItem
+                                    variant="destructive"
+                                    onSelect={() => setShowDeleteRange(true)}
+                                >
+                                    <Lock /> Hapus rentang tanggal
+                                </DropdownMenuItem>
+                            </MoreMenu>
+                        )}
                     </div>
                 </div>
 
-                <SelectionBar count={selectedIds.size} onClear={clearSelection}>
-                    <SelectionAction
-                        onClick={() => setShowBatchConfirm(true)}
-                        disabled={batchDeleting}
+                {canManage && (
+                    <SelectionBar
+                        count={selectedIds.size}
+                        onClear={clearSelection}
                     >
-                        <Trash2 /> Hapus
-                    </SelectionAction>
-                </SelectionBar>
+                        <SelectionAction
+                            onClick={() => setShowBatchConfirm(true)}
+                            disabled={batchDeleting}
+                        >
+                            <Trash2 /> Hapus
+                        </SelectionAction>
+                    </SelectionBar>
+                )}
 
                 <TableCard
                     footer={
@@ -857,19 +872,23 @@ function DaftarView({
                         <DataTable className="min-w-[820px]">
                             <thead>
                                 <tr className={theadRowClass}>
-                                    <th className="w-12">
-                                        <Checkbox
-                                            checked={
-                                                allSelected
-                                                    ? true
-                                                    : selectedIds.size > 0
-                                                      ? 'indeterminate'
-                                                      : false
-                                            }
-                                            onCheckedChange={toggleSelectAll}
-                                            aria-label="Pilih semua di halaman ini"
-                                        />
-                                    </th>
+                                    {canManage && (
+                                        <th className="w-12">
+                                            <Checkbox
+                                                checked={
+                                                    allSelected
+                                                        ? true
+                                                        : selectedIds.size > 0
+                                                          ? 'indeterminate'
+                                                          : false
+                                                }
+                                                onCheckedChange={
+                                                    toggleSelectAll
+                                                }
+                                                aria-label="Pilih semua di halaman ini"
+                                            />
+                                        </th>
+                                    )}
                                     <th>Tanggal</th>
                                     <th>Karyawan</th>
                                     <th>Site</th>
@@ -890,15 +909,19 @@ function DaftarView({
                                             key={record.id}
                                             className={rowClass(selected)}
                                         >
-                                            <td>
-                                                <Checkbox
-                                                    checked={selected}
-                                                    onCheckedChange={() =>
-                                                        toggleSelect(record.id)
-                                                    }
-                                                    aria-label={`Pilih ${record.user.name}`}
-                                                />
-                                            </td>
+                                            {canManage && (
+                                                <td>
+                                                    <Checkbox
+                                                        checked={selected}
+                                                        onCheckedChange={() =>
+                                                            toggleSelect(
+                                                                record.id,
+                                                            )
+                                                        }
+                                                        aria-label={`Pilih ${record.user.name}`}
+                                                    />
+                                                </td>
+                                            )}
                                             <td className="tabular whitespace-nowrap text-muted-foreground">
                                                 {formatTanggalShort(
                                                     record.tanggal,
@@ -931,18 +954,20 @@ function DaftarView({
                                                     }
                                                 />
                                             </td>
-                                            <td className="text-right">
-                                                <button
-                                                    type="button"
-                                                    className="inline-flex size-8 items-center justify-center rounded-[10px] text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
-                                                    aria-label={`Hapus data ${record.user.name}`}
-                                                    onClick={() =>
-                                                        setToDelete(record)
-                                                    }
-                                                >
-                                                    <Trash2 className="size-4" />
-                                                </button>
-                                            </td>
+                                            {canManage && (
+                                                <td className="text-right">
+                                                    <button
+                                                        type="button"
+                                                        className="inline-flex size-8 items-center justify-center rounded-[10px] text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
+                                                        aria-label={`Hapus data ${record.user.name}`}
+                                                        onClick={() =>
+                                                            setToDelete(record)
+                                                        }
+                                                    >
+                                                        <Trash2 className="size-4" />
+                                                    </button>
+                                                </td>
+                                            )}
                                         </tr>
                                     );
                                 })}

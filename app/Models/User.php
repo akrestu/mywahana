@@ -4,7 +4,7 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Concerns\HasTeams;
-use App\Enums\AdminModule;
+use App\Support\AdminFeatures;
 use Carbon\Carbon;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Builder;
@@ -16,12 +16,13 @@ use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 use NotificationChannels\WebPush\HasPushSubscriptions;
+use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable implements PasskeyUser
 {
     protected $fillable = [
         'name', 'nik', 'email', 'password', 'current_team_id',
-        'jabatan', 'departemen', 'site', 'is_admin', 'admin_modules', 'participation_level', 'avatar',
+        'jabatan', 'departemen', 'site', 'is_admin', 'participation_level', 'avatar',
     ];
 
     protected $hidden = [
@@ -29,7 +30,10 @@ class User extends Authenticatable implements PasskeyUser
     ];
 
     /** @use HasFactory<UserFactory> */
-    use HasFactory, HasPushSubscriptions, HasTeams, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
+    use HasFactory, HasPushSubscriptions, HasRoles, HasTeams, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable {
+        // Fitur teams spatie dimatikan (config/permission.php); teams() milik aplikasi.
+        HasTeams::teams insteadof HasRoles;
+    }
 
     /**
      * Get the attributes that should be cast.
@@ -43,34 +47,44 @@ class User extends Authenticatable implements PasskeyUser
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
             'is_admin' => 'boolean',
-            'admin_modules' => 'array',
         ];
     }
 
+    public function isSuperAdmin(): bool
+    {
+        return $this->is_admin && $this->hasRole(AdminFeatures::superAdminRole());
+    }
+
     /**
-     * Modul admin yang dipegang user. Admin dengan admin_modules NULL (data lama)
-     * dianggap memegang semua modul.
+     * Semua izin admin yang dipegang, mis. ["safety.laporan-bahaya.view", ...].
      *
      * @return array<int, string>
      */
-    public function adminModules(): array
+    public function adminPermissions(): array
     {
         if (! $this->is_admin) {
             return [];
         }
 
-        if ($this->admin_modules === null) {
-            return AdminModule::values();
+        if ($this->isSuperAdmin()) {
+            return AdminFeatures::permissionNames();
         }
 
-        return array_values(array_intersect(AdminModule::values(), $this->admin_modules));
+        return $this->getAllPermissions()->pluck('name')->values()->all();
     }
 
-    public function hasAdminModule(AdminModule|string $module): bool
+    /** Halaman admin pertama (urutan katalog) yang boleh dibuka; null bila tidak ada. */
+    public function firstAdminHref(): ?string
     {
-        $value = $module instanceof AdminModule ? $module->value : $module;
+        $permissions = $this->adminPermissions();
 
-        return in_array($value, $this->adminModules(), true);
+        foreach (AdminFeatures::all() as $key => $feature) {
+            if (in_array("{$key}.view", $permissions, true)) {
+                return $feature['href'];
+            }
+        }
+
+        return null;
     }
 
     public function bugarSelamats()

@@ -1,5 +1,5 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import { AlertTriangle, BedDouble, BookOpen, Building2, ClipboardCheck, ClipboardList, FileQuestion, GraduationCap, HeartPulse, Home, Inbox, LayoutGrid, LogOut, MapPin, Mountain, Search, Settings, ShieldCheck, Target, UserCheck, Users, Wrench } from 'lucide-react';
+import { AlertTriangle, BedDouble, BookOpen, Building2, ClipboardCheck, ClipboardList, FileQuestion, GraduationCap, HeartPulse, Home, Inbox, KeyRound, LayoutGrid, LogOut, MapPin, Mountain, Search, Settings, ShieldCheck, Target, UserCheck, Users, Wrench } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useState  } from 'react';
 import type {ReactNode} from 'react';
@@ -66,92 +66,50 @@ type Props = {
     backHref?: string;
 };
 
-// Admin navbar: four shortcuts from the admin's modules + [Menu: every desktop
-// sidebar entry]. Candidates are listed in priority order; the first four the
-// admin can access are shown.
-type AdminModule = 'safety' | 'hr' | 'system';
+// Admin menu comes from the server (shared prop admin_menu), built from the
+// feature catalog in config/admin-features.php and filtered by the admin's
+// permissions. Icons are referenced by name; add new ones to ADMIN_ICONS.
+const ADMIN_ICONS: Record<string, LucideIcon> = {
+    AlertTriangle, BookOpen, Building2, ClipboardCheck, ClipboardList, FileQuestion, GraduationCap,
+    HeartPulse, KeyRound, MapPin, ShieldCheck, Target, UserCheck, Users,
+};
 
-const adminMobileNavItems: {
-    href: string;
-    label: string;
-    icon: LucideIcon;
-    module: AdminModule;
-    activeColor: string;
-    activeBg: string;
-    inactiveColor: string;
-}[] = [
-    {
-        module: 'safety',
-        href: '/home',
-        label: 'Ringkasan',
-        icon: ShieldCheck,
-        activeColor: 'text-info',
-        activeBg: 'bg-info-soft',
-        inactiveColor: 'text-muted-foreground',
-    },
-    {
-        module: 'safety',
-        href: '/admin/bugar-selamat',
-        label: 'Bugar',
-        icon: HeartPulse,
-        activeColor: 'text-success',
-        activeBg: 'bg-success-soft',
-        inactiveColor: 'text-muted-foreground',
-    },
-    {
-        module: 'safety',
-        href: '/admin/laporan-bahaya',
-        label: 'Laporan',
-        icon: AlertTriangle,
-        activeColor: 'text-destructive',
-        activeBg: 'bg-destructive-soft',
-        inactiveColor: 'text-muted-foreground',
-    },
-    {
-        module: 'hr',
-        href: '/admin/hr-assessment',
-        label: 'Assessment',
-        icon: UserCheck,
-        activeColor: 'text-info',
-        activeBg: 'bg-info-soft',
-        inactiveColor: 'text-muted-foreground',
-    },
-    {
-        module: 'hr',
-        href: '/admin/hr-assessment/questions',
-        label: 'Bank soal',
-        icon: FileQuestion,
-        activeColor: 'text-info',
-        activeBg: 'bg-info-soft',
-        inactiveColor: 'text-muted-foreground',
-    },
-    {
-        module: 'system',
-        href: '/admin/users',
-        label: 'Pengguna',
-        icon: Users,
-        activeColor: 'text-info',
-        activeBg: 'bg-info-soft',
-        inactiveColor: 'text-muted-foreground',
-    },
-    {
-        module: 'system',
-        href: '/admin/sites',
-        label: 'Site',
-        icon: MapPin,
-        activeColor: 'text-info',
-        activeBg: 'bg-info-soft',
-        inactiveColor: 'text-muted-foreground',
-    },
-];
+type AdminMenuItemData = { key: string; title: string; short: string; href: string; icon: string; match: string | null };
+type AdminMenuGroupData = { label: string | null; items: AdminMenuItemData[] };
 
-/** Picks up to four bottom-bar shortcuts the admin can open; keeps Pengguna last when available. */
-function adminShortcuts(modules: string[]) {
-    const allowed = adminMobileNavItems.filter((i) => modules.includes(i.module));
-    const users = allowed.find((i) => i.href === '/admin/users');
-    const rest = allowed.filter((i) => i !== users);
+type AdminMenuItem = { key: string; title: string; short: string; href: string; icon: LucideIcon; match?: string };
+type AdminMenuGroup = { label?: string; items: AdminMenuItem[] };
 
-    return users ? [...rest.slice(0, 3), users] : rest.slice(0, 4);
+function toAdminMenu(groups: AdminMenuGroupData[]): AdminMenuGroup[] {
+    return groups.map((g) => ({
+        label: g.label ?? undefined,
+        items: g.items.map((i) => ({
+            ...i,
+            icon: ADMIN_ICONS[i.icon] ?? LayoutGrid,
+            match: i.match ?? undefined,
+        })),
+    }));
+}
+
+// Bottom-bar accent per feature; anything else uses the info tone.
+const SHORTCUT_TONE: Record<string, { activeColor: string; activeBg: string }> = {
+    'safety.bugar-selamat': { activeColor: 'text-success', activeBg: 'bg-success-soft' },
+    'safety.laporan-bahaya': { activeColor: 'text-destructive', activeBg: 'bg-destructive-soft' },
+};
+
+type AdminShortcut = AdminMenuItem & { activeColor: string; activeBg: string; inactiveColor: string };
+
+/** First three menu entries plus Pengguna (kept last) when the admin can open it. */
+function adminShortcuts(groups: AdminMenuGroup[]): AdminShortcut[] {
+    const items = groups.flatMap((g) => g.items).filter((i, idx, all) => all.findIndex((x) => x.key === i.key) === idx);
+    const users = items.find((i) => i.key === 'system.users');
+    const picked = users ? [...items.filter((i) => i !== users).slice(0, 3), users] : items.slice(0, 4);
+
+    return picked.map((i) => ({
+        ...i,
+        ...(SHORTCUT_TONE[i.key] ?? { activeColor: 'text-info', activeBg: 'bg-info-soft' }),
+        inactiveColor: 'text-muted-foreground',
+    }));
 }
 
 function MobileHeader({ title, showBack, backHref, isAdmin }: { title?: string; showBack?: boolean; backHref?: string; isAdmin?: boolean }) {
@@ -189,23 +147,13 @@ function MobileHeader({ title, showBack, backHref, isAdmin }: { title?: string; 
     );
 }
 
-type AdminMenuItem = { title: string; href: string; icon: LucideIcon; match?: string; module: AdminModule };
-type AdminMenuGroup = { label?: string; items: AdminMenuItem[] };
-
-/** Keeps only the menu entries of the admin's modules and drops groups left empty. */
-function filterAdminGroups(groups: AdminMenuGroup[], modules: string[]): AdminMenuGroup[] {
-    return groups
-        .map((g) => ({ ...g, items: g.items.filter((i) => modules.includes(i.module)) }))
-        .filter((g) => g.items.length > 0);
-}
-
 /** Expands the desktop "Inspeksi" entry into its four monitors, since the mobile menu has no in-page switcher. */
 function adminMenuGroups(groups: AdminMenuGroup[]): AdminMenuGroup[] {
     const inspeksi = [
-        { title: 'Inspeksi Kantor',   href: '/admin/inspeksi-kantor',   icon: Building2, module: 'safety' as const },
-        { title: 'Inspeksi Tambang',  href: '/admin/inspeksi-tambang',  icon: Mountain,  module: 'safety' as const },
-        { title: 'Inspeksi Workshop', href: '/admin/inspeksi-workshop', icon: Wrench,    module: 'safety' as const },
-        { title: 'Inspeksi Mess',     href: '/admin/inspeksi-mess',     icon: BedDouble, module: 'safety' as const },
+        { key: 'safety.inspeksi', title: 'Inspeksi Kantor',   short: 'Kantor',   href: '/admin/inspeksi-kantor',   icon: Building2 },
+        { key: 'safety.inspeksi', title: 'Inspeksi Tambang',  short: 'Tambang',  href: '/admin/inspeksi-tambang',  icon: Mountain },
+        { key: 'safety.inspeksi', title: 'Inspeksi Workshop', short: 'Workshop', href: '/admin/inspeksi-workshop', icon: Wrench },
+        { key: 'safety.inspeksi', title: 'Inspeksi Mess',     short: 'Mess',     href: '/admin/inspeksi-mess',     icon: BedDouble },
     ];
 
     return groups.map((g) => ({
@@ -214,7 +162,7 @@ function adminMenuGroups(groups: AdminMenuGroup[]): AdminMenuGroup[] {
     }));
 }
 
-function AdminBottomNav({ url, groups, modules }: { url: string; groups: AdminMenuGroup[]; modules: string[] }) {
+function AdminBottomNav({ url, groups }: { url: string; groups: AdminMenuGroup[] }) {
     const [menuOpen, setMenuOpen] = useState(false);
     const navVisible = useAutoHideNav(url);
     const cleanup = useMobileNavigation();
@@ -223,7 +171,7 @@ function AdminBottomNav({ url, groups, modules }: { url: string; groups: AdminMe
     const isActive = (href: string) =>
         href === '/home' ? path === '/home' || path === '/admin' : path === href || path.startsWith(href + '/');
     const menuGroups = adminMenuGroups(groups);
-    const shortcuts = adminShortcuts(modules);
+    const shortcuts = adminShortcuts(groups);
     const isMenuActive = !shortcuts.some((item) => isActive(item.href));
     const slot = (i: number) => (shortcuts[i] ? renderLink(shortcuts[i]) : <span aria-hidden />);
 
@@ -232,7 +180,7 @@ function AdminBottomNav({ url, groups, modules }: { url: string; groups: AdminMe
 
     // Same E1 bar as BottomNav: glass, labels always shown, raised round button
     // in the middle — for admins it opens the full menu instead of "Buat".
-    const renderLink = (item: (typeof adminMobileNavItems)[number]) => {
+    const renderLink = (item: AdminShortcut) => {
         const Icon = item.icon;
         const active = isActive(item.href);
 
@@ -250,7 +198,7 @@ function AdminBottomNav({ url, groups, modules }: { url: string; groups: AdminMe
                 <span className="flex h-[30px] min-w-11 items-center justify-center">
                     <Icon className="size-[22px]" strokeWidth={1.8} aria-hidden />
                 </span>
-                <span className={cn('text-[11px] leading-none', active ? 'font-bold' : 'font-medium')}>{item.label}</span>
+                <span className={cn('text-[11px] leading-none', active ? 'font-bold' : 'font-medium')}>{item.short}</span>
             </Link>
         );
     };
@@ -373,34 +321,10 @@ export default function ResponsiveLayout({ children, title, showBack, backHref }
     const navigatingTo = useNavigating();
     const [searchOpen, setSearchOpen] = useState(false);
 
-    // Every admin entry carries its module; admins only see the modules they hold
-    // (auth.user.admin_modules). Add a new module's group here when it is built.
-    const adminModules = (auth?.user?.admin_modules as string[] | undefined) ?? [];
+    const { admin_menu } = usePage<{ admin_menu?: AdminMenuGroupData[] }>().props;
+    const adminMenu = toAdminMenu(admin_menu ?? []);
     const mainNavGroups = isAdmin
-        ? filterAdminGroups([
-            { items: [
-                { title: 'Ringkasan', href: '/home', icon: ShieldCheck, module: 'safety' },
-            ]},
-            { label: 'K3 / Safety', items: [
-                { title: 'Bugar Selamat',     href: '/admin/bugar-selamat',         icon: HeartPulse,     module: 'safety' },
-                { title: 'Laporan Bahaya',    href: '/admin/laporan-bahaya',        icon: AlertTriangle,  module: 'safety' },
-                { title: 'Observasi',         href: '/admin/observasi-keselamatan', icon: ClipboardCheck, module: 'safety' },
-                { title: 'Komunikasi JSA',    href: '/admin/komunikasi-jsa',        icon: BookOpen,       module: 'safety' },
-                { title: 'Inspeksi',          href: '/admin/inspeksi-kantor',       icon: Building2,      module: 'safety', match: '/admin/inspeksi-' },
-                { title: 'Assessment',        href: '/admin/assessment',            icon: GraduationCap,  module: 'safety' },
-                { title: 'Lembar penilaian',  href: '/admin/assessment/feedback',   icon: ClipboardList,  module: 'safety' },
-                { title: 'Bank soal',         href: '/admin/assessment/questions',  icon: FileQuestion,   module: 'safety' },
-                { title: 'Target kinerja',    href: '/admin/targets',               icon: Target,         module: 'safety' },
-            ]},
-            { label: 'HR', items: [
-                { title: 'Assessment',        href: '/admin/hr-assessment',           icon: UserCheck,    module: 'hr' },
-                { title: 'Bank soal',         href: '/admin/hr-assessment/questions', icon: FileQuestion, module: 'hr' },
-            ]},
-            { label: 'Manajemen', items: [
-                { title: 'Pengguna',       href: '/admin/users',   icon: Users,  module: 'system' },
-                { title: 'Site',           href: '/admin/sites',   icon: MapPin, module: 'system' },
-            ]},
-          ], adminModules)
+        ? adminMenu
         : [
             { items: [
                 { title: 'Beranda', href: dashboardUrl, icon: Home },
@@ -502,7 +426,7 @@ export default function ResponsiveLayout({ children, title, showBack, backHref }
 
                 {/* Mobile bottom nav */}
                 {isAdmin ? (
-                    <AdminBottomNav url={url} groups={mainNavGroups as AdminMenuGroup[]} modules={adminModules} />
+                    <AdminBottomNav url={url} groups={adminMenu} />
                 ) : (
                     <>
                         <BottomNav />

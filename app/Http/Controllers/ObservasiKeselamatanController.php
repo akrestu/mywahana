@@ -179,7 +179,7 @@ class ObservasiKeselamatanController extends Controller
     public function show(Request $request, ObservasiKeselamatan $observasiKeselamatan)
     {
         abort_unless(
-            $request->user()->hasAdminModule('safety')
+            $request->user()->can('safety.observasi.view')
                 || $request->user()->id === $observasiKeselamatan->user_id
                 || $request->user()->id === $observasiKeselamatan->penanggung_jawab_id,
             403
@@ -275,7 +275,7 @@ class ObservasiKeselamatanController extends Controller
     public function exportPdf(Request $request, ObservasiKeselamatan $observasiKeselamatan)
     {
         abort_unless(
-            $request->user()->hasAdminModule('safety')
+            $request->user()->can('safety.observasi.view')
                 || $request->user()->id === $observasiKeselamatan->user_id
                 || $request->user()->id === $observasiKeselamatan->penanggung_jawab_id,
             403

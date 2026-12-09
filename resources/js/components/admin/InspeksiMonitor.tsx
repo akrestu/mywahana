@@ -39,6 +39,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { useCan } from '@/hooks/use-can';
 
 type InspeksiRecord = {
     id: number;
@@ -125,6 +126,7 @@ export function InspeksiMonitor({
     label,
     heading,
 }: Props & InspeksiMonitorConfig) {
+    const canManage = useCan()('safety.inspeksi.manage');
     const [search, setSearch] = useState(filters.search ?? '');
     const [toDelete, setToDelete] = useState<InspeksiRecord | null>(null);
     const [deleting, setDeleting] = useState(false);
@@ -214,14 +216,16 @@ export function InspeksiMonitor({
                         <a href={exportUrl} download className={adminButton}>
                             <Download /> Ekspor Excel
                         </a>
-                        <MoreMenu>
-                            <DropdownMenuItem
-                                variant="destructive"
-                                onSelect={() => setShowDeleteRange(true)}
-                            >
-                                <Lock /> Hapus rentang tanggal
-                            </DropdownMenuItem>
-                        </MoreMenu>
+                        {canManage && (
+                            <MoreMenu>
+                                <DropdownMenuItem
+                                    variant="destructive"
+                                    onSelect={() => setShowDeleteRange(true)}
+                                >
+                                    <Lock /> Hapus rentang tanggal
+                                </DropdownMenuItem>
+                            </MoreMenu>
+                        )}
                     </div>
                 </div>
 
@@ -318,14 +322,19 @@ export function InspeksiMonitor({
                     />
                 </FilterBar>
 
-                <SelectionBar count={selectedIds.size} onClear={clearSelection}>
-                    <SelectionAction
-                        onClick={() => setShowBatchConfirm(true)}
-                        disabled={batchDeleting}
+                {canManage && (
+                    <SelectionBar
+                        count={selectedIds.size}
+                        onClear={clearSelection}
                     >
-                        <Trash2 /> Hapus
-                    </SelectionAction>
-                </SelectionBar>
+                        <SelectionAction
+                            onClick={() => setShowBatchConfirm(true)}
+                            disabled={batchDeleting}
+                        >
+                            <Trash2 /> Hapus
+                        </SelectionAction>
+                    </SelectionBar>
+                )}
 
                 <TableCard
                     footer={
@@ -346,19 +355,23 @@ export function InspeksiMonitor({
                         <DataTable className="min-w-[900px]">
                             <thead>
                                 <tr className={theadRowClass}>
-                                    <th className="w-12">
-                                        <Checkbox
-                                            checked={
-                                                allSelected
-                                                    ? true
-                                                    : selectedIds.size > 0
-                                                      ? 'indeterminate'
-                                                      : false
-                                            }
-                                            onCheckedChange={toggleSelectAll}
-                                            aria-label="Pilih semua di halaman ini"
-                                        />
-                                    </th>
+                                    {canManage && (
+                                        <th className="w-12">
+                                            <Checkbox
+                                                checked={
+                                                    allSelected
+                                                        ? true
+                                                        : selectedIds.size > 0
+                                                          ? 'indeterminate'
+                                                          : false
+                                                }
+                                                onCheckedChange={
+                                                    toggleSelectAll
+                                                }
+                                                aria-label="Pilih semua di halaman ini"
+                                            />
+                                        </th>
+                                    )}
                                     <th>Tanggal</th>
                                     <th>Inspektor</th>
                                     <th>Site</th>
@@ -386,15 +399,19 @@ export function InspeksiMonitor({
                                             key={record.id}
                                             className={rowClass(selected)}
                                         >
-                                            <td>
-                                                <Checkbox
-                                                    checked={selected}
-                                                    onCheckedChange={() =>
-                                                        toggleSelect(record.id)
-                                                    }
-                                                    aria-label={`Pilih inspeksi ${record.user.name}`}
-                                                />
-                                            </td>
+                                            {canManage && (
+                                                <td>
+                                                    <Checkbox
+                                                        checked={selected}
+                                                        onCheckedChange={() =>
+                                                            toggleSelect(
+                                                                record.id,
+                                                            )
+                                                        }
+                                                        aria-label={`Pilih inspeksi ${record.user.name}`}
+                                                    />
+                                                </td>
+                                            )}
                                             <td className="tabular whitespace-nowrap text-muted-foreground">
                                                 {new Date(
                                                     record.tanggal,
@@ -439,18 +456,20 @@ export function InspeksiMonitor({
                                                     {status.label}
                                                 </Badge>
                                             </td>
-                                            <td className="text-right">
-                                                <button
-                                                    type="button"
-                                                    className="inline-flex size-8 items-center justify-center rounded-[10px] text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
-                                                    aria-label={`Hapus inspeksi ${record.user.name}`}
-                                                    onClick={() =>
-                                                        setToDelete(record)
-                                                    }
-                                                >
-                                                    <Trash2 className="size-4" />
-                                                </button>
-                                            </td>
+                                            {canManage && (
+                                                <td className="text-right">
+                                                    <button
+                                                        type="button"
+                                                        className="inline-flex size-8 items-center justify-center rounded-[10px] text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
+                                                        aria-label={`Hapus inspeksi ${record.user.name}`}
+                                                        onClick={() =>
+                                                            setToDelete(record)
+                                                        }
+                                                    >
+                                                        <Trash2 className="size-4" />
+                                                    </button>
+                                                </td>
+                                            )}
                                         </tr>
                                     );
                                 })}

@@ -30,6 +30,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { useCan } from '@/hooks/use-can';
 
 type Answer = 'A' | 'B' | 'C' | 'D';
 
@@ -169,6 +170,7 @@ function QuestionFormDialog({ question, onClose }: { question: QuestionRecord | 
 }
 
 export default function AdminHrAssessmentQuestions({ questions, filters }: Props) {
+    const canManage = useCan()('hr.question-bank.manage');
     const [search, setSearch] = useState(filters.search ?? '');
     const [formTarget, setFormTarget] = useState<QuestionRecord | null | 'new'>(null);
     const [toDelete, setToDelete] = useState<QuestionRecord | null>(null);
@@ -265,20 +267,24 @@ fileRef.current.value = '';
                         description={questions.total + ' soal tersimpan'}
                     />
                     <div className="flex gap-2">
-                        <button
-                            type="button"
-                            onClick={() => setImportOpen(true)}
-                            className={adminButton}
-                        >
-                            Impor Excel
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => setFormTarget('new')}
-                            className={adminButtonPrimary}
-                        >
-                            <Plus /> Tambah soal
-                        </button>
+                        {canManage && (
+<>
+                            <button
+                                type="button"
+                                onClick={() => setImportOpen(true)}
+                                className={adminButton}
+                            >
+                                Impor Excel
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setFormTarget('new')}
+                                className={adminButtonPrimary}
+                            >
+                                <Plus /> Tambah soal
+                            </button>
+                        </>
+)}
                         <MoreMenu>
                             <DropdownMenuItem asChild>
                                 <a href="/admin/hr-assessment/questions/export">
@@ -334,19 +340,21 @@ fileRef.current.value = '';
                         <DataTable className="min-w-[760px]">
                             <thead>
                                 <tr className={theadRowClass}>
-                                    <th className="w-12">
-                                        <Checkbox
-                                            checked={
-                                                allSelected
-                                                    ? true
-                                                    : selectedIds.size > 0
-                                                      ? 'indeterminate'
-                                                      : false
-                                            }
-                                            onCheckedChange={togglePage}
-                                            aria-label="Pilih semua soal di halaman ini"
-                                        />
-                                    </th>
+                                    {canManage && (
+                                        <th className="w-12">
+                                            <Checkbox
+                                                checked={
+                                                    allSelected
+                                                        ? true
+                                                        : selectedIds.size > 0
+                                                          ? 'indeterminate'
+                                                          : false
+                                                }
+                                                onCheckedChange={togglePage}
+                                                aria-label="Pilih semua soal di halaman ini"
+                                            />
+                                        </th>
+                                    )}
                                     <th className="w-14">ID</th>
                                     <th>Pertanyaan</th>
                                     <th>Kunci</th>
@@ -361,15 +369,17 @@ fileRef.current.value = '';
                                         key={q.id}
                                         className={rowClass(selectedIds.has(q.id))}
                                     >
-                                        <td>
-                                            <Checkbox
-                                                checked={selectedIds.has(q.id)}
-                                                onCheckedChange={() =>
-                                                    toggleSelection(q.id)
-                                                }
-                                                aria-label={'Pilih soal ' + q.id}
-                                            />
-                                        </td>
+                                        {canManage && (
+                                            <td>
+                                                <Checkbox
+                                                    checked={selectedIds.has(q.id)}
+                                                    onCheckedChange={() =>
+                                                        toggleSelection(q.id)
+                                                    }
+                                                    aria-label={'Pilih soal ' + q.id}
+                                                />
+                                            </td>
+                                        )}
                                         <td className="tabular text-muted-foreground">
                                             {q.id}
                                         </td>
@@ -377,7 +387,8 @@ fileRef.current.value = '';
                                             <button
                                                 type="button"
                                                 onClick={() => setFormTarget(q)}
-                                                className="line-clamp-2 text-left font-semibold hover:underline"
+                                                disabled={!canManage}
+                                                className="line-clamp-2 text-left font-semibold hover:underline disabled:cursor-default disabled:no-underline"
                                             >
                                                 {q.question}
                                             </button>
@@ -387,24 +398,26 @@ fileRef.current.value = '';
                                                 {ANSWER_LETTER[q.jawaban_benar]}
                                             </Badge>
                                         </td>
-                                        <td className="text-right whitespace-nowrap">
-                                            <button
-                                                type="button"
-                                                aria-label="Ubah"
-                                                onClick={() => setFormTarget(q)}
-                                                className="inline-flex size-8 items-center justify-center rounded-[10px] text-muted-foreground hover:bg-muted hover:text-foreground"
-                                            >
-                                                <Pencil className="size-4" />
-                                            </button>
-                                            <button
-                                                type="button"
-                                                aria-label="Hapus"
-                                                onClick={() => setToDelete(q)}
-                                                className="inline-flex size-8 items-center justify-center rounded-[10px] text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
-                                            >
-                                                <Trash2 className="size-4" />
-                                            </button>
-                                        </td>
+                                        {canManage && (
+                                            <td className="text-right whitespace-nowrap">
+                                                <button
+                                                    type="button"
+                                                    aria-label="Ubah"
+                                                    onClick={() => setFormTarget(q)}
+                                                    className="inline-flex size-8 items-center justify-center rounded-[10px] text-muted-foreground hover:bg-muted hover:text-foreground"
+                                                >
+                                                    <Pencil className="size-4" />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    aria-label="Hapus"
+                                                    onClick={() => setToDelete(q)}
+                                                    className="inline-flex size-8 items-center justify-center rounded-[10px] text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
+                                                >
+                                                    <Trash2 className="size-4" />
+                                                </button>
+                                            </td>
+                                        )}
                                     </tr>
                                 ))}
                             </tbody>

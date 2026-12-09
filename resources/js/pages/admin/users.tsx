@@ -44,6 +44,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { useCan } from '@/hooks/use-can';
 import { cn } from '@/lib/utils';
 
 type UserRecord = {
@@ -57,7 +58,8 @@ type UserRecord = {
     site_ids: string[];
     participation_level: string | null;
     is_admin: boolean;
-    admin_modules?: string[];
+    roles?: string[];
+    role_ids?: number[];
     two_factor_confirmed_at?: string | null;
     last_active_at?: string | null;
 };
@@ -91,7 +93,7 @@ type Props = {
     filters: Filters;
     sites: SiteOption[];
     admin_site: string | null;
-    admin_module_options?: SiteOption[];
+    role_options?: RoleOption[];
     level_counts?: LevelCounts;
 };
 
@@ -187,38 +189,35 @@ type PanelFields = {
     site: string;
     site_ids: string[];
     is_admin: boolean;
-    admin_modules: string[];
+    role_ids: number[];
     participation_level: Level;
 };
 
-const MODULE_BADGE: Record<string, { label: string; cls: string }> = {
-    safety: { label: 'Safety', cls: 'bg-warning-soft text-warning' },
-    hr: { label: 'HR', cls: 'bg-info-soft text-info' },
-    system: { label: 'Sistem', cls: 'bg-muted text-foreground' },
+type RoleOption = {
+    id: number;
+    name: string;
+    description: string | null;
+    is_locked: boolean;
 };
 
-/** Small chips under the "Admin" level badge listing the admin modules held. */
-function ModuleBadges({ modules }: { modules: string[] }) {
-    const all = Object.keys(MODULE_BADGE).every((m) => modules.includes(m));
-    const items = all
-        ? [{ key: 'all', label: 'Semua modul', cls: 'bg-accent-soft text-foreground' }]
-        : modules
-              .filter((m) => MODULE_BADGE[m])
-              .map((m) => ({ key: m, ...MODULE_BADGE[m] }));
-
+/** Small chips under the "Admin" level badge listing the admin's roles. */
+function RoleBadges({ roles }: { roles: string[] }) {
     return (
-        <span className="mt-1.5 flex flex-wrap gap-1" aria-label="Modul admin">
-            {items.map((i) => (
-                <span
-                    key={i.key}
-                    className={cn(
-                        'rounded-full px-2 py-0.5 text-[10px] font-semibold whitespace-nowrap',
-                        i.cls,
-                    )}
-                >
-                    {i.label}
+        <span className="mt-1.5 flex flex-wrap gap-1" aria-label="Peran admin">
+            {roles.length === 0 ? (
+                <span className="rounded-full bg-destructive-soft px-2 py-0.5 text-[10px] font-semibold whitespace-nowrap text-destructive">
+                    Tanpa peran
                 </span>
-            ))}
+            ) : (
+                roles.map((r) => (
+                    <span
+                        key={r}
+                        className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold whitespace-nowrap text-foreground"
+                    >
+                        {r}
+                    </span>
+                ))
+            )}
         </span>
     );
 }
@@ -228,14 +227,14 @@ function UserPanel({
     user,
     sites,
     adminSite,
-    moduleOptions,
+    roleOptions,
     onClose,
     onDelete,
 }: {
     user: UserRecord | null;
     sites: SiteOption[];
     adminSite: string | null;
-    moduleOptions: SiteOption[];
+    roleOptions: RoleOption[];
     onClose: () => void;
     onDelete: (u: UserRecord) => void;
 }) {
@@ -252,9 +251,7 @@ function UserPanel({
         site: user?.site ?? adminSite ?? '',
         site_ids: user?.site_ids ?? [],
         is_admin: user?.is_admin ?? false,
-        admin_modules: user?.is_admin
-            ? (user.admin_modules ?? [])
-            : moduleOptions.map((m) => m.value),
+        role_ids: user?.role_ids ?? [],
         participation_level: (user?.participation_level as Level) ?? 'nonstaff',
     });
     const { data, setData, errors, processing } = form;
@@ -470,42 +467,53 @@ function UserPanel({
                     </label>
                 )}
 
-                {!adminSite && !data.is_admin && errors.admin_modules && (
-                    <p className="-mt-1 text-[12px] text-destructive">{errors.admin_modules}</p>
+                {!adminSite && !data.is_admin && errors.role_ids && (
+                    <p className="-mt-1 text-[12px] text-destructive">{errors.role_ids}</p>
                 )}
 
                 {!adminSite && data.is_admin && (
                     <fieldset className="-mt-1 flex flex-col gap-1 rounded-[14px] border border-border bg-muted/40 px-3 py-2.5">
-                        <legend className="sr-only">Modul admin</legend>
+                        <legend className="sr-only">Peran admin</legend>
                         <p className="text-[12px] font-semibold text-muted-foreground">
-                            Modul yang dikelola
+                            Peran admin
                         </p>
-                        {moduleOptions.map((m) => (
+                        {roleOptions.map((r) => (
                             <label
-                                key={m.value}
-                                className="flex min-h-10 items-center gap-2.5 text-[13px] font-medium"
+                                key={r.id}
+                                className="flex min-h-10 items-start gap-2.5 py-1 text-[13px] font-medium"
                             >
                                 <Checkbox
-                                    checked={data.admin_modules.includes(m.value)}
+                                    className="mt-0.5"
+                                    checked={data.role_ids.includes(r.id)}
                                     onCheckedChange={(v) =>
                                         setData(
-                                            'admin_modules',
+                                            'role_ids',
                                             v
-                                                ? [...data.admin_modules, m.value]
-                                                : data.admin_modules.filter((x) => x !== m.value),
+                                                ? [...data.role_ids, r.id]
+                                                : data.role_ids.filter((x) => x !== r.id),
                                         )
                                     }
                                 />
-                                {m.label}
+                                <span className="flex flex-col">
+                                    {r.name}
+                                    {r.description && (
+                                        <span className="text-[12px] font-normal text-muted-foreground">
+                                            {r.description}
+                                        </span>
+                                    )}
+                                </span>
                             </label>
                         ))}
-                        {data.admin_modules.length === 0 && (
-                            <p className="text-[12px] text-muted-foreground">
-                                Tidak ada yang dipilih = akses semua modul.
+                        {data.role_ids.length === 0 && (
+                            <p className="text-[12px] text-warning">
+                                Tanpa peran, admin ini tidak dapat membuka halaman admin apa pun.
                             </p>
                         )}
-                        {errors.admin_modules && (
-                            <p className="text-[12px] text-destructive">{errors.admin_modules}</p>
+                        <a href="/admin/roles" className="self-start text-[12px] font-semibold hover:underline">
+                            Kelola peran →
+                        </a>
+                        {(errors.role_ids || errors['role_ids.0']) && (
+                            <p className="text-[12px] text-destructive">{errors.role_ids ?? errors['role_ids.0']}</p>
                         )}
                     </fieldset>
                 )}
@@ -585,9 +593,10 @@ export default function AdminUsers({
     filters,
     sites,
     admin_site,
-    admin_module_options = [],
+    role_options = [],
     level_counts,
 }: Props) {
+    const canManage = useCan()('system.users.manage');
     const siteLabel = (value: string | null) =>
         sites.find((s) => s.value === value)?.label ?? '—';
 
@@ -698,20 +707,24 @@ export default function AdminUsers({
                             }
                         />
                         <div className="flex gap-2">
-                            <button
-                                type="button"
-                                onClick={() => setImportOpen(true)}
-                                className={adminButton}
-                            >
-                                Impor Excel
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setPanel('new')}
-                                className={adminButtonPrimary}
-                            >
-                                <Plus /> Tambah pengguna
-                            </button>
+                            {canManage && (
+<>
+                                <button
+                                    type="button"
+                                    onClick={() => setImportOpen(true)}
+                                    className={adminButton}
+                                >
+                                    Impor Excel
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setPanel('new')}
+                                    className={adminButtonPrimary}
+                                >
+                                    <Plus /> Tambah pengguna
+                                </button>
+                            </>
+)}
                             <MoreMenu>
                                 <DropdownMenuItem asChild>
                                     <a href={exportUrl}>
@@ -831,9 +844,9 @@ export default function AdminUsers({
                                         return (
                                             <tr
                                                 key={u.id}
-                                                onClick={() => setPanel(u)}
+                                                onClick={() => canManage && setPanel(u)}
                                                 className={cn(
-                                                    'cursor-pointer',
+                                                    canManage && 'cursor-pointer',
                                                     rowClass(
                                                         editingId === u.id,
                                                     ),
@@ -851,9 +864,13 @@ export default function AdminUsers({
                                                                     e,
                                                                 ) => {
                                                                     e.stopPropagation();
-                                                                    setPanel(u);
+
+                                                                    if (canManage) {
+setPanel(u);
+}
                                                                 }}
-                                                                className="block max-w-[220px] truncate text-left font-bold hover:underline"
+                                                                disabled={!canManage}
+                                                                className="block max-w-[220px] truncate text-left font-bold hover:underline disabled:cursor-default disabled:no-underline"
                                                             >
                                                                 {u.name}
                                                             </button>
@@ -881,8 +898,8 @@ export default function AdminUsers({
                                                         {level.label}
                                                     </span>
                                                     {u.is_admin && (
-                                                        <ModuleBadges
-                                                            modules={u.admin_modules ?? []}
+                                                        <RoleBadges
+                                                            roles={u.roles ?? []}
                                                         />
                                                     )}
                                                 </td>
@@ -920,7 +937,7 @@ export default function AdminUsers({
                         user={panel === 'new' ? null : panel}
                         sites={sites}
                         adminSite={admin_site}
-                        moduleOptions={admin_module_options}
+                        roleOptions={role_options}
                         onClose={() => setPanel(null)}
                         onDelete={(u) => setToDelete(u)}
                     />

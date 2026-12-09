@@ -59,6 +59,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { useCan } from '@/hooks/use-can';
 import { cn } from '@/lib/utils';
 
 type PicUser = {
@@ -129,6 +130,7 @@ export default function AdminLaporanBahaya({
     sites,
     pics,
 }: Props) {
+    const canManage = useCan()('safety.laporan-bahaya.manage');
     const [search, setSearch] = useState(filters.search ?? '');
     const [toDelete, setToDelete] = useState<LaporanRecord | null>(null);
     const [deleting, setDeleting] = useState(false);
@@ -284,14 +286,16 @@ export default function AdminLaporanBahaya({
                         <a href={exportUrl} className={adminButton}>
                             <Download /> Ekspor Excel
                         </a>
-                        <MoreMenu>
-                            <DropdownMenuItem
-                                variant="destructive"
-                                onSelect={() => setShowDeleteRange(true)}
-                            >
-                                <Lock /> Hapus rentang tanggal
-                            </DropdownMenuItem>
-                        </MoreMenu>
+                        {canManage && (
+                            <MoreMenu>
+                                <DropdownMenuItem
+                                    variant="destructive"
+                                    onSelect={() => setShowDeleteRange(true)}
+                                >
+                                    <Lock /> Hapus rentang tanggal
+                                </DropdownMenuItem>
+                            </MoreMenu>
+                        )}
                     </div>
                 </div>
 
@@ -410,14 +414,19 @@ export default function AdminLaporanBahaya({
                     />
                 </FilterBar>
 
-                <SelectionBar count={selectedIds.size} onClear={exitSelectMode}>
-                    <SelectionAction
-                        onClick={() => setShowBatchConfirm(true)}
-                        disabled={batchDeleting}
+                {canManage && (
+                    <SelectionBar
+                        count={selectedIds.size}
+                        onClear={exitSelectMode}
                     >
-                        <Trash2 /> Hapus
-                    </SelectionAction>
-                </SelectionBar>
+                        <SelectionAction
+                            onClick={() => setShowBatchConfirm(true)}
+                            disabled={batchDeleting}
+                        >
+                            <Trash2 /> Hapus
+                        </SelectionAction>
+                    </SelectionBar>
+                )}
 
                 <TableCard
                     footer={
@@ -438,19 +447,23 @@ export default function AdminLaporanBahaya({
                         <DataTable className="min-w-[980px]">
                             <thead>
                                 <tr className={theadRowClass}>
-                                    <th className="w-12">
-                                        <Checkbox
-                                            checked={
-                                                allSelected
-                                                    ? true
-                                                    : someSelected
-                                                      ? 'indeterminate'
-                                                      : false
-                                            }
-                                            onCheckedChange={toggleSelectAll}
-                                            aria-label="Pilih semua di halaman ini"
-                                        />
-                                    </th>
+                                    {canManage && (
+                                        <th className="w-12">
+                                            <Checkbox
+                                                checked={
+                                                    allSelected
+                                                        ? true
+                                                        : someSelected
+                                                          ? 'indeterminate'
+                                                          : false
+                                                }
+                                                onCheckedChange={
+                                                    toggleSelectAll
+                                                }
+                                                aria-label="Pilih semua di halaman ini"
+                                            />
+                                        </th>
+                                    )}
                                     <th>Nomor</th>
                                     <th>Tanggal</th>
                                     <th>Pelapor</th>
@@ -474,15 +487,19 @@ export default function AdminLaporanBahaya({
                                             key={record.id}
                                             className={rowClass(selected)}
                                         >
-                                            <td>
-                                                <Checkbox
-                                                    checked={selected}
-                                                    onCheckedChange={() =>
-                                                        toggleSelect(record.id)
-                                                    }
-                                                    aria-label={`Pilih laporan ${nomor(record)}`}
-                                                />
-                                            </td>
+                                            {canManage && (
+                                                <td>
+                                                    <Checkbox
+                                                        checked={selected}
+                                                        onCheckedChange={() =>
+                                                            toggleSelect(
+                                                                record.id,
+                                                            )
+                                                        }
+                                                        aria-label={`Pilih laporan ${nomor(record)}`}
+                                                    />
+                                                </td>
+                                            )}
                                             <td className="tabular font-bold whitespace-nowrap">
                                                 <Link
                                                     href={`/laporan-bahaya/${record.id}?ref=admin`}
@@ -511,7 +528,9 @@ export default function AdminLaporanBahaya({
                                             <td>{record.kategori ?? '—'}</td>
                                             <td>
                                                 <RiskBadge
-                                                    level={record.tingkat_risiko}
+                                                    level={
+                                                        record.tingkat_risiko
+                                                    }
                                                 />
                                             </td>
                                             <td>
@@ -520,8 +539,9 @@ export default function AdminLaporanBahaya({
                                                     onClick={() =>
                                                         openPicDialog(record)
                                                     }
+                                                    disabled={!canManage}
                                                     className={cn(
-                                                        'flex max-w-[140px] items-center gap-1.5 py-1 text-left hover:underline',
+                                                        'flex max-w-[140px] items-center gap-1.5 py-1 text-left hover:underline disabled:cursor-default disabled:no-underline',
                                                         !record.pic &&
                                                             'text-destructive',
                                                     )}
@@ -530,12 +550,14 @@ export default function AdminLaporanBahaya({
                                                         {record.pic?.name ??
                                                             'Belum ada'}
                                                     </span>
-                                                    <UserPen className="size-3.5 shrink-0 opacity-60" />
+                                                    {canManage && (<UserPen className="size-3.5 shrink-0 opacity-60" />)}
                                                 </button>
                                             </td>
                                             <td>
                                                 <Select
-                                                    value={record.status_tindakan}
+                                                    value={
+                                                        record.status_tindakan
+                                                    }
                                                     onValueChange={(v) =>
                                                         handleStatusUpdate(
                                                             record.id,
@@ -543,11 +565,12 @@ export default function AdminLaporanBahaya({
                                                         )
                                                     }
                                                     disabled={
+                                                        !canManage ||
                                                         updatingId === record.id
                                                     }
                                                 >
                                                     <SelectTrigger
-                                                        className="h-8 w-auto border-0 bg-transparent p-0 shadow-none [&>svg]:hidden"
+                                                        className="h-8 w-auto border-0 bg-transparent p-0 shadow-none disabled:cursor-default disabled:opacity-100 [&>svg]:hidden"
                                                         aria-label="Ubah status"
                                                     >
                                                         <TindakanBadge
@@ -572,18 +595,20 @@ export default function AdminLaporanBahaya({
                                                     </SelectContent>
                                                 </Select>
                                             </td>
-                                            <td className="text-right">
-                                                <button
-                                                    type="button"
-                                                    className="inline-flex size-8 items-center justify-center rounded-[10px] text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
-                                                    aria-label={`Hapus laporan ${nomor(record)}`}
-                                                    onClick={() =>
-                                                        setToDelete(record)
-                                                    }
-                                                >
-                                                    <Trash2 className="size-4" />
-                                                </button>
-                                            </td>
+                                            {canManage && (
+                                                <td className="text-right">
+                                                    <button
+                                                        type="button"
+                                                        className="inline-flex size-8 items-center justify-center rounded-[10px] text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
+                                                        aria-label={`Hapus laporan ${nomor(record)}`}
+                                                        onClick={() =>
+                                                            setToDelete(record)
+                                                        }
+                                                    >
+                                                        <Trash2 className="size-4" />
+                                                    </button>
+                                                </td>
+                                            )}
                                         </tr>
                                     );
                                 })}
@@ -736,7 +761,10 @@ export default function AdminLaporanBahaya({
                                                 <CommandItem
                                                     key={pic.id}
                                                     value={String(pic.id)}
-                                                    keywords={[pic.name, pic.jabatan ?? '']}
+                                                    keywords={[
+                                                        pic.name,
+                                                        pic.jabatan ?? '',
+                                                    ]}
                                                     onSelect={() => {
                                                         setPicDialogValue(
                                                             picDialogValue ===

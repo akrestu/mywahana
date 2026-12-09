@@ -28,6 +28,8 @@ const config: AssessmentConfig = {
     deleteRoute: '/admin/assessment',
     batchDeleteRoute: '/admin/assessment/batch',
     deleteRangeRoute: '/admin/assessment/delete-range',
+    managePermission: 'safety.assessment.manage',
+    questionsPermission: 'safety.question-bank.view',
 };
 
 export default function AdminAssessment(props: Props) {

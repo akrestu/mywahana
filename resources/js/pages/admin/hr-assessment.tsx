@@ -28,6 +28,8 @@ const config: AssessmentConfig = {
     deleteRoute: '/admin/hr-assessment',
     batchDeleteRoute: '/admin/hr-assessment/batch',
     deleteRangeRoute: '/admin/hr-assessment/delete-range',
+    managePermission: 'hr.assessment.manage',
+    questionsPermission: 'hr.question-bank.view',
 };
 
 export default function AdminHrAssessment(props: Props) {

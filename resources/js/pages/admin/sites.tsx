@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { useCan } from '@/hooks/use-can';
 import { cn } from '@/lib/utils';
 
 type Site = {
@@ -165,6 +166,7 @@ function SitePanel({
 }
 
 export default function AdminSites({ sites }: Props) {
+    const canManage = useCan()('system.sites.manage');
     const [toDelete, setToDelete] = useState<Site | null>(null);
     const [deleting, setDeleting] = useState(false);
     const [panel, setPanel] = useState<Site | 'new' | null>(null);
@@ -198,13 +200,15 @@ export default function AdminSites({ sites }: Props) {
                             title="Site"
                             description={`${sites.length} site terdaftar`}
                         />
-                        <button
-                            type="button"
-                            onClick={() => setPanel('new')}
-                            className={adminButtonPrimary}
-                        >
-                            <Plus /> Tambah site
-                        </button>
+                        {canManage && (
+                            <button
+                                type="button"
+                                onClick={() => setPanel('new')}
+                                className={adminButtonPrimary}
+                            >
+                                <Plus /> Tambah site
+                            </button>
+                        )}
                     </div>
 
                     <TableCard>
@@ -225,9 +229,11 @@ export default function AdminSites({ sites }: Props) {
                                     {sites.map((site) => (
                                         <tr
                                             key={site.id}
-                                            onClick={() => setPanel(site)}
+                                            onClick={() =>
+                                                canManage && setPanel(site)
+                                            }
                                             className={cn(
-                                                'cursor-pointer',
+                                                canManage && 'cursor-pointer',
                                                 rowClass(editingId === site.id),
                                             )}
                                         >
@@ -236,9 +242,13 @@ export default function AdminSites({ sites }: Props) {
                                                     type="button"
                                                     onClick={(e) => {
                                                         e.stopPropagation();
-                                                        setPanel(site);
+
+                                                        if (canManage) {
+                                                            setPanel(site);
+                                                        }
                                                     }}
-                                                    className="text-left font-bold hover:underline"
+                                                    disabled={!canManage}
+                                                    className="text-left font-bold hover:underline disabled:cursor-default disabled:no-underline"
                                                 >
                                                     {site.label}
                                                 </button>

@@ -142,7 +142,7 @@ class KomunikasiJsaController extends Controller
     public function show(Request $request, KomunikasiJsa $komunikasiJsa)
     {
         abort_unless(
-            $request->user()->hasAdminModule('safety')
+            $request->user()->can('safety.komunikasi-jsa.view')
                 || $request->user()->id === $komunikasiJsa->user_id
                 || $request->user()->id === $komunikasiJsa->team_leader_id,
             403

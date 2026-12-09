@@ -15,7 +15,7 @@ class InductionAttendanceController extends Controller
     public function export(string $type)
     {
         abort_unless(in_array($type, ['safety', 'hr']), 404);
-        abort_unless(request()->user()->hasAdminModule($type), 403);
+        abort_unless(request()->user()->can("{$type}.assessment.view"), 403);
 
         $this->prepareLargeExport();
 
