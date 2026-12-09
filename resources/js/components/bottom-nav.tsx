@@ -138,7 +138,11 @@ export function BottomNav() {
                 <div className="flex items-start justify-center">
                     <button
                         type="button"
-                        onClick={() => setQuickOpen(true)}
+                        onClick={(event) => {
+                            // Lepas fokus dulu: drawer menyembunyikan halaman (aria-hidden) saat terbuka.
+                            event.currentTarget.blur();
+                            setQuickOpen(true);
+                        }}
                         aria-label="Buat (aksi cepat)"
                         aria-haspopup="dialog"
                         className={cn(
