@@ -82,7 +82,7 @@ export default function Login({ status, canResetPassword }: Props) {
                         src="/images/topo.png"
                         alt=""
                         aria-hidden
-                        className="pointer-events-none absolute -right-[300px] -bottom-[140px] -z-10 w-[760px] max-w-none opacity-35 dark:opacity-15 dark:invert"
+                        className="pointer-events-none absolute inset-0 -z-10 size-full object-cover opacity-35 dark:opacity-15 dark:invert"
                     />
 
                     <div>

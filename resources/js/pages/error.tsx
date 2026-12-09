@@ -67,7 +67,7 @@ export default function ErrorPage({ status, message }: Props) {
                     src="/images/topo.png"
                     alt=""
                     aria-hidden
-                    className="pointer-events-none absolute -right-[280px] -bottom-[160px] -z-10 w-[760px] max-w-none opacity-30 dark:opacity-10 dark:invert"
+                    className="pointer-events-none absolute inset-0 -z-10 size-full object-cover opacity-30 dark:opacity-10 dark:invert"
                 />
                 <div className="flex w-full max-w-sm flex-col items-center gap-6 text-center">
                     <img src="/logo.png" alt="MyWahana" className="size-12" />

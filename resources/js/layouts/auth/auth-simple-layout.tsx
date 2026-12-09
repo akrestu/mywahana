@@ -13,7 +13,7 @@ export default function AuthSimpleLayout({
                 src="/images/topo.png"
                 alt=""
                 aria-hidden
-                className="pointer-events-none absolute -right-[280px] -bottom-[160px] -z-10 w-[760px] max-w-none opacity-30 dark:opacity-10 dark:invert"
+                className="pointer-events-none absolute inset-0 -z-10 size-full object-cover opacity-30 dark:opacity-10 dark:invert"
             />
             <div className="w-full max-w-sm rounded-[28px] bg-card p-6 shadow-[0_24px_60px_oklch(0.191_0_0/0.08)] sm:p-8">
                 <div className="flex flex-col gap-7">
