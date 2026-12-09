@@ -112,7 +112,7 @@ function QuestionFormDialog({ question, onClose }: { question: QuestionRecord | 
                 <DialogHeader>
                     <DialogTitle>{isEdit ? 'Edit Soal' : 'Tambah Soal'}</DialogTitle>
                 </DialogHeader>
-                <form onSubmit={handleSubmit} className="max-h-[70vh] space-y-4 overflow-y-auto pr-1">
+                <form onSubmit={handleSubmit} className="space-y-4">
                     <div className="space-y-1.5">
                         <Label>Pertanyaan</Label>
                         <Textarea

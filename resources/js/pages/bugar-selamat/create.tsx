@@ -143,6 +143,13 @@ export default function BugarSelamatCreate({ user }: Props) {
             : step === 2
               ? step2OK
               : step1OK && step2OK && hasSig;
+    const unanswered = QUESTIONS.filter((q) => data[q.key] === '').length;
+    const missing = [
+        ...(!data.shift ? ['Shift kerja'] : []),
+        ...(step >= 2 && !data.jam_tidur ? ['Jam tidur'] : []),
+        ...(step >= 2 && unanswered ? [`${unanswered} pertanyaan`] : []),
+        ...(step === 3 && !hasSig ? ['Tanda tangan'] : []),
+    ];
 
     const dateLabel = new Date(`${today}T00:00:00`).toLocaleDateString(
         'id-ID',
@@ -215,6 +222,7 @@ export default function BugarSelamatCreate({ user }: Props) {
 
                 <FormStepper
                     step={step}
+                    missing={missing}
                     total={3}
                     labels={STEP_LABELS}
                     secondary={

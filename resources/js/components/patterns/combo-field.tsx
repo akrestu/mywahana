@@ -59,7 +59,7 @@ export function ComboField({
                         aria-invalid={error ? true : undefined}
                         disabled={disabled}
                         className={cn(
-                            'flex min-h-11 w-full items-center gap-2 rounded-md border-2 border-transparent bg-input px-4 py-2 text-left text-[15px] outline-none focus-visible:border-foreground disabled:opacity-50 aria-invalid:border-destructive dark:focus-visible:border-accent',
+                            'flex min-h-11 w-full items-center gap-2 rounded-md border border-input bg-field px-4 py-2 text-left text-[15px] outline-none focus-visible:border-foreground focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50 aria-invalid:border-destructive dark:focus-visible:border-accent',
                             !selected && 'text-muted-foreground',
                         )}
                     >
@@ -88,7 +88,8 @@ export function ComboField({
                                 {options.map((o) => (
                                     <CommandItem
                                         key={o.value}
-                                        value={`${o.label} ${o.sub ?? ''}`}
+                                        value={o.value}
+                                        keywords={[o.label, o.sub ?? '']}
                                         onSelect={() => {
                                             onChange(o.value);
                                             setOpen(false);

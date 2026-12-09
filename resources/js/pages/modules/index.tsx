@@ -53,7 +53,7 @@ export default function ModulesIndex({ counts }: Props) {
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
                         placeholder="Cari modul atau fitur…"
-                        className="h-12 w-full rounded-full border-2 border-transparent bg-card pr-4 pl-11 text-[15px] outline-none placeholder:text-muted-foreground focus-visible:border-foreground dark:focus-visible:border-accent"
+                        className="h-12 w-full rounded-full border border-input bg-field pr-4 pl-11 text-base outline-none placeholder:text-muted-foreground focus-visible:border-foreground dark:focus-visible:border-accent"
                     />
                 </label>
 

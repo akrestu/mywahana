@@ -41,19 +41,21 @@ export function SiteCombobox({
                     role="combobox"
                     aria-expanded={open}
                     className={cn(
-                        'flex h-11 w-full min-w-0 items-center justify-between gap-2 rounded-md border-2 border-transparent bg-input px-4 text-[15px] transition-colors',
-                        'focus-visible:border-foreground focus-visible:outline-none dark:focus-visible:border-accent',
+                        'flex h-11 w-full min-w-0 items-center justify-between gap-2 rounded-md border border-input bg-field px-4 text-[15px] transition-colors',
+                        'focus-visible:border-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none dark:focus-visible:border-accent',
                         selected ? 'text-foreground' : 'text-muted-foreground',
                     )}
                 >
-                    <span className="flex items-center gap-2 truncate">
+                    <span className="flex min-w-0 items-center gap-2">
                         <MapPin
                             size={16}
                             className={
                                 'shrink-0 text-muted-foreground'
                             }
                         />
-                        {selected?.label || placeholder}
+                        <span className="truncate">
+                            {selected?.label || placeholder}
+                        </span>
                     </span>
                     <ChevronsUpDown size={16} className="shrink-0 opacity-50" />
                 </button>

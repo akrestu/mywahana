@@ -191,6 +191,16 @@ export function InspeksiForm({
         !!projectSite &&
         fields.every((f) => !f.required || info[f.key]?.trim());
     const canNext = step === 1 ? step1OK : step === 2 ? true : step1OK && !!ttd;
+    const missing = [
+        ...(step !== 2 && !tanggal ? ['Tanggal'] : []),
+        ...(step !== 2 && !projectSite ? ['Site'] : []),
+        ...(step !== 2
+            ? fields
+                  .filter((f) => f.required && !info[f.key]?.trim())
+                  .map((f) => f.label)
+            : []),
+        ...(step === 3 && !ttd ? ['Tanda tangan'] : []),
+    ];
 
     const addFoto = async (file: File) => {
         if (!photoFor) {
@@ -293,6 +303,7 @@ export function InspeksiForm({
 
                 <FormStepper
                     step={step}
+                    missing={missing}
                     total={3}
                     labels={[
                         'Informasi',
@@ -328,7 +339,7 @@ export function InspeksiForm({
                 >
                     {step === 1 && (
                         <>
-                            <div className="grid grid-cols-2 gap-2.5">
+                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-2.5">
                                 <div className="flex min-w-0 flex-col gap-1.5">
                                     <span className="text-[13px] font-semibold">
                                         Tanggal
@@ -442,7 +453,7 @@ export function InspeksiForm({
                                             role="combobox"
                                             aria-expanded={pesertaOpen}
                                             disabled={!siteValue}
-                                            className="flex h-11 w-full items-center justify-between gap-2 rounded-md border-2 border-transparent bg-input px-4 text-left text-[15px] text-muted-foreground outline-none focus-visible:border-foreground disabled:opacity-50"
+                                            className="flex h-11 w-full items-center justify-between gap-2 rounded-md border border-input bg-field px-4 text-left text-[15px] text-muted-foreground outline-none focus-visible:border-foreground focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
                                         >
                                             {pesertaIds.length
                                                 ? `${pesertaIds.length} peserta dipilih`
@@ -470,7 +481,8 @@ export function InspeksiForm({
                                                         return (
                                                             <CommandItem
                                                                 key={u.id}
-                                                                value={u.name}
+                                                                value={String(u.id)}
+                                                                keywords={[u.name, u.jabatan ?? '']}
                                                                 className="min-h-11"
                                                                 onSelect={() =>
                                                                     setPesertaIds(
@@ -545,7 +557,7 @@ export function InspeksiForm({
                                                                     ),
                                                             )
                                                         }
-                                                        className="flex size-7 items-center justify-center rounded-full hover:bg-border"
+                                                        className="flex size-9 items-center justify-center rounded-full hover:bg-border"
                                                     >
                                                         <X className="size-3.5" />
                                                     </button>

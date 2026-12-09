@@ -299,6 +299,26 @@ export default function LaporanBahayaCreate({ user, sites, pics }: Props) {
             : step === 2
               ? step2OK
               : step1OK && step2OK && step3OK;
+    const missing = Object.entries({
+        'Foto temuan': fotos.length > 0,
+        Kategori: data.kategori,
+        Klasifikasi: data.klasifikasi_bahaya,
+        Site: data.site,
+        Lokasi: data.lokasi,
+        Tanggal: data.tanggal,
+        Waktu: data.waktu_pengamatan,
+        Shift: data.shift,
+        ...(step >= 2 ? { 'Tingkat bahaya': step2OK } : {}),
+        ...(step === 3
+            ? {
+                  'Deskripsi bahaya': data.deskripsi_bahaya.trim(),
+                  'Tindakan perbaikan': data.tindakan_perbaikan.trim(),
+                  PIC: data.pic_user_id,
+              }
+            : {}),
+    })
+        .filter(([, ok]) => !ok)
+        .map(([label]) => label);
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
@@ -395,6 +415,7 @@ export default function LaporanBahayaCreate({ user, sites, pics }: Props) {
 
                 <FormStepper
                     step={step}
+                    missing={missing}
                     total={3}
                     labels={STEP_LABELS}
                     secondary={

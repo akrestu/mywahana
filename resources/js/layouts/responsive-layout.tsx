@@ -370,7 +370,7 @@ export default function ResponsiveLayout({ children, title, showBack, backHref }
                                         <span className="truncate text-[11px] font-normal text-muted-foreground">Your Digital Assistance</span>
                                     </span>
                                     {isAdmin && (
-                                        <span className="ml-auto rounded-full bg-primary px-[7px] py-[3px] text-[10px] font-bold text-accent group-data-[collapsible=icon]:hidden dark:text-primary-foreground">
+                                        <span className="ml-auto shrink-0 rounded-full bg-primary px-[7px] py-[3px] text-[10px] font-bold text-accent group-data-[collapsible=icon]:hidden dark:text-primary-foreground">
                                             ADMIN
                                         </span>
                                     )}

@@ -58,6 +58,7 @@
 
     --color-border: var(--border);
     --color-input: var(--input);
+    --color-field: var(--field);
     --color-ring: var(--ring);
 
     --color-chart-1: var(--chart-1);
@@ -108,7 +109,9 @@
     /* Text on solid status fills: white in light, ink in dark. */
     --on-solid: oklch(1 0 0);
     --border: oklch(0.916 0.013 87);
-    --input: oklch(0.964 0.007 89);
+    /* Form controls: --input is the outline (3:1 on page and card), --field the fill. */
+    --input: oklch(0.65 0.015 87);
+    --field: oklch(1 0 0);
     --ring: oklch(0.191 0 0);
     --chart-1: oklch(0.191 0 0);
     --chart-2: oklch(0.864 0.159 94.5);
@@ -154,7 +157,8 @@
     --risk-extreme: oklch(0.709 0.184 28);
     --on-solid: oklch(0.191 0 0);
     --border: oklch(0.297 0.006 92);
-    --input: oklch(0.248 0.004 85);
+    --input: oklch(0.54 0.01 88);
+    --field: oklch(0.248 0.004 85);
     --ring: oklch(0.864 0.159 94.5);
     --chart-1: oklch(0.964 0.007 89);
     --chart-2: oklch(0.864 0.159 94.5);

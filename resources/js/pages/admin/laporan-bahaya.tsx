@@ -686,14 +686,14 @@ export default function AdminLaporanBahaya({
                         </DialogDescription>
                     </DialogHeader>
                     <div className="py-2">
-                        <Popover open={picOpen} onOpenChange={setPicOpen}>
+                        <Popover modal open={picOpen} onOpenChange={setPicOpen}>
                             <PopoverTrigger asChild>
                                 <button
                                     type="button"
                                     role="combobox"
                                     aria-expanded={picOpen}
                                     className={cn(
-                                        'flex h-[50px] w-full items-center justify-between rounded-md bg-input px-4 text-[15px]',
+                                        'flex h-[50px] w-full items-center justify-between rounded-md border border-input bg-field px-4 text-[15px]',
                                         'focus-visible:outline-2 focus-visible:outline-ring',
                                         !picDialogValue &&
                                             'text-muted-foreground',
@@ -725,7 +725,7 @@ export default function AdminLaporanBahaya({
                                 <Command>
                                     <CommandInput
                                         placeholder="Cari nama PIC…"
-                                        className="h-10 text-sm"
+                                        className="h-11"
                                     />
                                     <CommandList>
                                         <CommandEmpty>
@@ -735,7 +735,8 @@ export default function AdminLaporanBahaya({
                                             {pics.map((pic) => (
                                                 <CommandItem
                                                     key={pic.id}
-                                                    value={`${pic.name} ${pic.jabatan ?? ''}`}
+                                                    value={String(pic.id)}
+                                                    keywords={[pic.name, pic.jabatan ?? '']}
                                                     onSelect={() => {
                                                         setPicDialogValue(
                                                             picDialogValue ===

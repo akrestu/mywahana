@@ -233,7 +233,7 @@ function UserPanel({
     return (
         <aside
             aria-label={isEdit ? 'Edit pengguna' : 'Tambah pengguna'}
-            className="flex w-full flex-col gap-3.5 self-start rounded-lg border border-border bg-card p-5 shadow-[0_20px_48px_oklch(0.191_0_0/0.08)] lg:sticky lg:top-4 lg:max-w-[360px] lg:flex-[1_1_300px]"
+            className="flex w-full flex-col gap-3.5 self-start rounded-lg border border-border bg-card p-5 shadow-[0_20px_48px_oklch(0.191_0_0/0.08)] lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto lg:max-w-[360px] lg:flex-[1_1_300px]"
         >
             <div className="flex items-center justify-between">
                 <h2 className="text-[17px] font-bold">
@@ -296,7 +296,7 @@ function UserPanel({
                             setData('departemen', v === 'none' ? '' : v)
                         }
                     >
-                        <SelectTrigger className="h-11 w-full rounded-[14px] border-0 bg-input">
+                        <SelectTrigger className="h-11 w-full rounded-[14px]">
                             <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -356,7 +356,7 @@ function UserPanel({
                                 setData('site', v === 'none' ? '' : v)
                             }
                         >
-                            <SelectTrigger className="h-11 w-full rounded-[14px] border-0 bg-input">
+                            <SelectTrigger className="h-11 w-full rounded-[14px]">
                                 <SelectValue />
                             </SelectTrigger>
                             <SelectContent>

@@ -11,6 +11,7 @@ export function FormStepper({
     children,
     secondary,
     primary,
+    missing = [],
 }: {
     step: number;
     total: number;
@@ -18,6 +19,8 @@ export function FormStepper({
     children: ReactNode;
     secondary?: ReactNode;
     primary: ReactNode;
+    /** Required fields still empty: named above the disabled primary action. */
+    missing?: string[];
 }) {
     const label = labels?.[step - 1];
 
@@ -53,11 +56,28 @@ export function FormStepper({
                 {children}
             </div>
 
-            <div className="sticky bottom-0 z-10 -mx-4 flex gap-3 bg-gradient-to-t from-background via-background to-background/0 px-4 pt-6 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:bottom-0 lg:mx-0 lg:px-0">
+            <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap gap-3 bg-gradient-to-t from-background via-background to-background/0 px-4 pt-6 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:bottom-0 lg:mx-0 lg:px-0">
+                <p
+                    aria-live="polite"
+                    className={
+                        missing.length
+                            ? 'mx-auto w-fit max-w-full basis-auto rounded-2xl bg-card px-3.5 py-2 text-center text-[13px] text-muted-foreground shadow-[0_4px_16px_oklch(0.191_0_0/0.08)] dark:border'
+                            : 'sr-only'
+                    }
+                >
+                    {missing.length > 0 && (
+                        <>
+                            Belum diisi:{' '}
+                            <span className="font-semibold text-foreground">
+                                {missing.join(', ')}
+                            </span>
+                        </>
+                    )}
+                </p>
                 {secondary && (
                     <div className="flex-1 [&>*]:w-full">{secondary}</div>
                 )}
-                <div className="flex-[2] [&>*]:w-full">{primary}</div>
+                <div className="min-w-0 flex-[2] [&>*]:w-full">{primary}</div>
             </div>
         </div>
     );

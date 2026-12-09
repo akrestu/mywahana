@@ -28,7 +28,7 @@ export function AppearanceToggleButton() {
                     variant="ghost"
                     size="icon"
                     className="group h-9 w-9 cursor-pointer"
-                    aria-label="Toggle theme"
+                    aria-label="Ganti tema"
                 >
                     <CurrentIcon className="size-5! opacity-80 group-hover:opacity-100" />
                 </Button>

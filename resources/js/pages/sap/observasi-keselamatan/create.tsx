@@ -449,6 +449,14 @@ export default function ObservasiKeselamatanCreate({
         data.jenis_pekerjaan &&
         data.lokasi_kerja
     );
+    const missing = Object.entries({
+        Site: data.site,
+        Tanggal: data.tanggal,
+        'Jenis pekerjaan': data.jenis_pekerjaan,
+        'Lokasi kerja': data.lokasi_kerja,
+    })
+        .filter(([, ok]) => !ok)
+        .map(([label]) => label);
 
     const staff = staffUsers.filter((u) => u.sites.includes(data.site));
     const selectedPj = staff.find(
@@ -509,6 +517,7 @@ export default function ObservasiKeselamatanCreate({
 
                 <FormStepper
                     step={step}
+                    missing={missing}
                     total={3}
                     labels={[
                         'Informasi umum',
@@ -544,7 +553,7 @@ export default function ObservasiKeselamatanCreate({
                 >
                     {step === 1 && (
                         <>
-                            <div className="grid grid-cols-2 gap-2.5">
+                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-2.5">
                                 <div className="flex min-w-0 flex-col gap-1.5">
                                     <span className="text-[13px] font-semibold">
                                         Site

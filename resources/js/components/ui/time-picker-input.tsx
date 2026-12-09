@@ -67,7 +67,7 @@ export function TimePickerInput({
                 variant="outline"
                 onClick={() => setOpen(true)}
                 className={cn(
-                    'h-11 w-full min-w-0 justify-start rounded-md border-2 border-transparent bg-input px-4 text-[15px] font-normal shadow-none hover:bg-input focus-visible:border-foreground focus-visible:ring-0 dark:focus-visible:border-accent',
+                    'h-11 w-full min-w-0 justify-start rounded-md border border-input bg-field px-4 text-[15px] font-normal shadow-none hover:bg-field focus-visible:border-foreground focus-visible:ring-1 focus-visible:ring-offset-0 dark:focus-visible:border-accent',
                     !displayValue && 'text-muted-foreground',
                     error && 'border-destructive',
                     className,

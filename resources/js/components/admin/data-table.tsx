@@ -27,7 +27,7 @@ export function chipClass(active: boolean) {
     return cn(
         'inline-flex h-10 w-auto shrink-0 items-center gap-2 rounded-full px-3.5 text-[13px] font-semibold whitespace-nowrap shadow-none transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
         active
-            ? 'border-0 bg-primary text-primary-foreground hover:bg-primary/90 [&_svg]:text-primary-foreground/70'
+            ? 'border-0 bg-primary text-primary-foreground hover:bg-primary/90 [&_svg]:text-primary-foreground! [&_svg]:opacity-80!'
             : 'border border-dashed border-muted-foreground/40 bg-transparent text-foreground hover:bg-card',
     );
 }
@@ -88,7 +88,7 @@ export function SearchField({
                 onChange={(e) => onChange(e.target.value)}
                 placeholder={placeholder}
                 aria-label={label}
-                className="h-10 w-full rounded-[12px] border border-border bg-card pr-3 pl-10 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-foreground"
+                className="h-10 w-full rounded-[12px] border border-input bg-field pr-3 pl-10 text-base md:text-sm outline-none placeholder:text-muted-foreground focus-visible:border-foreground"
             />
         </form>
     );

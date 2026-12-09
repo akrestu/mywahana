@@ -16,24 +16,24 @@ function Calendar({ className, classNames, showOutsideDays = true, ...props }: C
             className={cn('p-3', className)}
             classNames={{
                 root: cn('w-fit', defaultClassNames.root),
-                months: cn('flex flex-col sm:flex-row gap-4', defaultClassNames.months),
+                months: cn('relative flex flex-col sm:flex-row gap-4', defaultClassNames.months),
                 month: cn('flex flex-col gap-4', defaultClassNames.month),
-                month_caption: cn('flex justify-center pt-1 relative items-center', defaultClassNames.month_caption),
+                month_caption: cn('flex h-10 justify-center items-center', defaultClassNames.month_caption),
                 caption_label: cn('text-sm font-medium', defaultClassNames.caption_label),
                 nav: cn('absolute inset-x-0 top-0 flex w-full items-center justify-between gap-1', defaultClassNames.nav),
                 button_previous: cn(
                     buttonVariants({ variant: 'outline' }),
-                    'size-7 bg-transparent p-0 opacity-50 hover:opacity-100',
+                    'z-10 size-10 min-h-0 bg-transparent p-0 has-[>svg]:px-0 disabled:opacity-40',
                     defaultClassNames.button_previous,
                 ),
                 button_next: cn(
                     buttonVariants({ variant: 'outline' }),
-                    'size-7 bg-transparent p-0 opacity-50 hover:opacity-100',
+                    'z-10 size-10 min-h-0 bg-transparent p-0 has-[>svg]:px-0 disabled:opacity-40',
                     defaultClassNames.button_next,
                 ),
                 month_grid: cn('w-full border-collapse space-y-1', defaultClassNames.month_grid),
                 weekdays: cn('flex', defaultClassNames.weekdays),
-                weekday: cn('text-muted-foreground rounded-md w-8 font-normal text-[0.8rem] flex-1 text-center', defaultClassNames.weekday),
+                weekday: cn('text-muted-foreground rounded-md w-10 font-normal text-[0.8rem] flex-1 text-center', defaultClassNames.weekday),
                 week: cn('flex w-full mt-2', defaultClassNames.week),
                 day: cn(
                     'relative p-0 text-center text-sm focus-within:relative focus-within:z-20 flex-1',
@@ -41,7 +41,7 @@ function Calendar({ className, classNames, showOutsideDays = true, ...props }: C
                 ),
                 day_button: cn(
                     buttonVariants({ variant: 'ghost' }),
-                    'size-8 p-0 font-normal mx-auto',
+                    'size-10 min-h-0 p-0 font-normal mx-auto disabled:bg-transparent',
                     defaultClassNames.day_button,
                 ),
                 selected: cn(
