@@ -223,7 +223,11 @@ function AdminBottomNav({ url, groups }: { url: string; groups: AdminMenuGroup[]
             <div className="flex items-start justify-center">
                 <button
                     type="button"
-                    onClick={() => setMenuOpen(true)}
+                    onClick={(event) => {
+                        // Lepas fokus dulu: sheet menyembunyikan halaman (aria-hidden) saat terbuka.
+                        event.currentTarget.blur();
+                        setMenuOpen(true);
+                    }}
                     aria-label="Semua menu admin"
                     aria-haspopup="dialog"
                     aria-current={isMenuActive ? 'page' : undefined}
