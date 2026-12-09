@@ -21,7 +21,9 @@ return new class extends Migration
         Artisan::call('admin:sync-permissions');
 
         User::where('is_admin', true)->each(function (User $user) {
-            $modules = $user->admin_modules;
+            $raw = $user->getRawOriginal('admin_modules');
+            $modules = is_string($raw) ? json_decode($raw, true) : $raw;
+            $modules = is_array($modules) ? $modules : ($raw === null ? null : []);
 
             $roles = $modules === null
                 ? [config('admin-features.super_admin_role')]
