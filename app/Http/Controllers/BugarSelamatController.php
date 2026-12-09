@@ -68,14 +68,14 @@ class BugarSelamatController extends Controller
     public function show(Request $request, BugarSelamat $bugarSelamat)
     {
         abort_unless(
-            $request->user()->is_admin || $request->user()->id === $bugarSelamat->user_id,
+            $request->user()->hasAdminModule('safety') || $request->user()->id === $bugarSelamat->user_id,
             403
         );
 
         $bugarSelamat->load('user');
 
         $backUrl = '/bugar-selamat';
-        if ($request->user()->is_admin) {
+        if ($request->user()->hasAdminModule('safety')) {
             if ($request->query('ref') === 'kalender') {
                 $backUrl = '/admin/bugar-selamat?view=kalender';
             } elseif ($request->query('ref') === 'monitoring') {
@@ -95,7 +95,7 @@ class BugarSelamatController extends Controller
     public function exportPdf(Request $request, BugarSelamat $bugarSelamat)
     {
         abort_unless(
-            $request->user()->is_admin || $request->user()->id === $bugarSelamat->user_id,
+            $request->user()->hasAdminModule('safety') || $request->user()->id === $bugarSelamat->user_id,
             403
         );
 

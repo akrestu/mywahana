@@ -66,9 +66,22 @@ type Props = {
     backHref?: string;
 };
 
-// Admin navbar: Ringkasan, Bugar, Laporan, Pengguna, [Menu: every desktop sidebar entry]
-const adminMobileNavItems = [
+// Admin navbar: four shortcuts from the admin's modules + [Menu: every desktop
+// sidebar entry]. Candidates are listed in priority order; the first four the
+// admin can access are shown.
+type AdminModule = 'safety' | 'hr' | 'system';
+
+const adminMobileNavItems: {
+    href: string;
+    label: string;
+    icon: LucideIcon;
+    module: AdminModule;
+    activeColor: string;
+    activeBg: string;
+    inactiveColor: string;
+}[] = [
     {
+        module: 'safety',
         href: '/home',
         label: 'Ringkasan',
         icon: ShieldCheck,
@@ -77,6 +90,7 @@ const adminMobileNavItems = [
         inactiveColor: 'text-muted-foreground',
     },
     {
+        module: 'safety',
         href: '/admin/bugar-selamat',
         label: 'Bugar',
         icon: HeartPulse,
@@ -85,6 +99,7 @@ const adminMobileNavItems = [
         inactiveColor: 'text-muted-foreground',
     },
     {
+        module: 'safety',
         href: '/admin/laporan-bahaya',
         label: 'Laporan',
         icon: AlertTriangle,
@@ -93,6 +108,25 @@ const adminMobileNavItems = [
         inactiveColor: 'text-muted-foreground',
     },
     {
+        module: 'hr',
+        href: '/admin/hr-assessment',
+        label: 'Assessment',
+        icon: UserCheck,
+        activeColor: 'text-info',
+        activeBg: 'bg-info-soft',
+        inactiveColor: 'text-muted-foreground',
+    },
+    {
+        module: 'hr',
+        href: '/admin/hr-assessment/questions',
+        label: 'Bank soal',
+        icon: FileQuestion,
+        activeColor: 'text-info',
+        activeBg: 'bg-info-soft',
+        inactiveColor: 'text-muted-foreground',
+    },
+    {
+        module: 'system',
         href: '/admin/users',
         label: 'Pengguna',
         icon: Users,
@@ -100,7 +134,25 @@ const adminMobileNavItems = [
         activeBg: 'bg-info-soft',
         inactiveColor: 'text-muted-foreground',
     },
+    {
+        module: 'system',
+        href: '/admin/sites',
+        label: 'Site',
+        icon: MapPin,
+        activeColor: 'text-info',
+        activeBg: 'bg-info-soft',
+        inactiveColor: 'text-muted-foreground',
+    },
 ];
+
+/** Picks up to four bottom-bar shortcuts the admin can open; keeps Pengguna last when available. */
+function adminShortcuts(modules: string[]) {
+    const allowed = adminMobileNavItems.filter((i) => modules.includes(i.module));
+    const users = allowed.find((i) => i.href === '/admin/users');
+    const rest = allowed.filter((i) => i !== users);
+
+    return users ? [...rest.slice(0, 3), users] : rest.slice(0, 4);
+}
 
 function MobileHeader({ title, showBack, backHref, isAdmin }: { title?: string; showBack?: boolean; backHref?: string; isAdmin?: boolean }) {
     return (
@@ -137,15 +189,23 @@ function MobileHeader({ title, showBack, backHref, isAdmin }: { title?: string; 
     );
 }
 
-type AdminMenuGroup = { label?: string; items: { title: string; href: string; icon: LucideIcon; match?: string }[] };
+type AdminMenuItem = { title: string; href: string; icon: LucideIcon; match?: string; module: AdminModule };
+type AdminMenuGroup = { label?: string; items: AdminMenuItem[] };
+
+/** Keeps only the menu entries of the admin's modules and drops groups left empty. */
+function filterAdminGroups(groups: AdminMenuGroup[], modules: string[]): AdminMenuGroup[] {
+    return groups
+        .map((g) => ({ ...g, items: g.items.filter((i) => modules.includes(i.module)) }))
+        .filter((g) => g.items.length > 0);
+}
 
 /** Expands the desktop "Inspeksi" entry into its four monitors, since the mobile menu has no in-page switcher. */
 function adminMenuGroups(groups: AdminMenuGroup[]): AdminMenuGroup[] {
     const inspeksi = [
-        { title: 'Inspeksi Kantor',   href: '/admin/inspeksi-kantor',   icon: Building2 },
-        { title: 'Inspeksi Tambang',  href: '/admin/inspeksi-tambang',  icon: Mountain },
-        { title: 'Inspeksi Workshop', href: '/admin/inspeksi-workshop', icon: Wrench },
-        { title: 'Inspeksi Mess',     href: '/admin/inspeksi-mess',     icon: BedDouble },
+        { title: 'Inspeksi Kantor',   href: '/admin/inspeksi-kantor',   icon: Building2, module: 'safety' as const },
+        { title: 'Inspeksi Tambang',  href: '/admin/inspeksi-tambang',  icon: Mountain,  module: 'safety' as const },
+        { title: 'Inspeksi Workshop', href: '/admin/inspeksi-workshop', icon: Wrench,    module: 'safety' as const },
+        { title: 'Inspeksi Mess',     href: '/admin/inspeksi-mess',     icon: BedDouble, module: 'safety' as const },
     ];
 
     return groups.map((g) => ({
@@ -154,7 +214,7 @@ function adminMenuGroups(groups: AdminMenuGroup[]): AdminMenuGroup[] {
     }));
 }
 
-function AdminBottomNav({ url, groups }: { url: string; groups: AdminMenuGroup[] }) {
+function AdminBottomNav({ url, groups, modules }: { url: string; groups: AdminMenuGroup[]; modules: string[] }) {
     const [menuOpen, setMenuOpen] = useState(false);
     const navVisible = useAutoHideNav(url);
     const cleanup = useMobileNavigation();
@@ -163,7 +223,9 @@ function AdminBottomNav({ url, groups }: { url: string; groups: AdminMenuGroup[]
     const isActive = (href: string) =>
         href === '/home' ? path === '/home' || path === '/admin' : path === href || path.startsWith(href + '/');
     const menuGroups = adminMenuGroups(groups);
-    const isMenuActive = !adminMobileNavItems.some((item) => isActive(item.href));
+    const shortcuts = adminShortcuts(modules);
+    const isMenuActive = !shortcuts.some((item) => isActive(item.href));
+    const slot = (i: number) => (shortcuts[i] ? renderLink(shortcuts[i]) : <span aria-hidden />);
 
     const rowClass = (active: boolean) =>
         cn('flex min-h-12 items-center gap-3 rounded-md px-3 text-sm font-semibold transition-colors', active ? 'bg-accent-soft text-foreground' : 'text-foreground hover:bg-muted');
@@ -208,8 +270,8 @@ function AdminBottomNav({ url, groups }: { url: string; groups: AdminMenuGroup[]
                 navVisible ? 'translate-y-0' : 'translate-y-[calc(100%+3rem)]',
             )}
         >
-            {renderLink(adminMobileNavItems[0])}
-            {renderLink(adminMobileNavItems[1])}
+            {slot(0)}
+            {slot(1)}
             <div className="flex items-start justify-center">
                 <button
                     type="button"
@@ -229,8 +291,8 @@ function AdminBottomNav({ url, groups }: { url: string; groups: AdminMenuGroup[]
                     <LayoutGrid className="size-[24px]" strokeWidth={2} aria-hidden />
                 </button>
             </div>
-            {renderLink(adminMobileNavItems[2])}
-            {renderLink(adminMobileNavItems[3])}
+            {slot(2)}
+            {slot(3)}
 
             <Drawer open={menuOpen} onOpenChange={setMenuOpen}>
                 <DrawerContent>
@@ -311,31 +373,34 @@ export default function ResponsiveLayout({ children, title, showBack, backHref }
     const navigatingTo = useNavigating();
     const [searchOpen, setSearchOpen] = useState(false);
 
+    // Every admin entry carries its module; admins only see the modules they hold
+    // (auth.user.admin_modules). Add a new module's group here when it is built.
+    const adminModules = (auth?.user?.admin_modules as string[] | undefined) ?? [];
     const mainNavGroups = isAdmin
-        ? [
+        ? filterAdminGroups([
             { items: [
-                { title: 'Ringkasan', href: '/home', icon: ShieldCheck },
+                { title: 'Ringkasan', href: '/home', icon: ShieldCheck, module: 'safety' },
             ]},
             { label: 'K3 / Safety', items: [
-                { title: 'Bugar Selamat',     href: '/admin/bugar-selamat',         icon: HeartPulse },
-                { title: 'Laporan Bahaya',    href: '/admin/laporan-bahaya',        icon: AlertTriangle },
-                { title: 'Observasi',         href: '/admin/observasi-keselamatan', icon: ClipboardCheck },
-                { title: 'Komunikasi JSA',    href: '/admin/komunikasi-jsa',        icon: BookOpen },
-                { title: 'Inspeksi',          href: '/admin/inspeksi-kantor',       icon: Building2, match: '/admin/inspeksi-' },
+                { title: 'Bugar Selamat',     href: '/admin/bugar-selamat',         icon: HeartPulse,     module: 'safety' },
+                { title: 'Laporan Bahaya',    href: '/admin/laporan-bahaya',        icon: AlertTriangle,  module: 'safety' },
+                { title: 'Observasi',         href: '/admin/observasi-keselamatan', icon: ClipboardCheck, module: 'safety' },
+                { title: 'Komunikasi JSA',    href: '/admin/komunikasi-jsa',        icon: BookOpen,       module: 'safety' },
+                { title: 'Inspeksi',          href: '/admin/inspeksi-kantor',       icon: Building2,      module: 'safety', match: '/admin/inspeksi-' },
+                { title: 'Assessment',        href: '/admin/assessment',            icon: GraduationCap,  module: 'safety' },
+                { title: 'Lembar penilaian',  href: '/admin/assessment/feedback',   icon: ClipboardList,  module: 'safety' },
+                { title: 'Bank soal',         href: '/admin/assessment/questions',  icon: FileQuestion,   module: 'safety' },
             ]},
-            { label: 'Assessment', items: [
-                { title: 'Safety',           href: '/admin/assessment',                    icon: GraduationCap },
-                { title: 'HR',               href: '/admin/hr-assessment',                 icon: UserCheck },
-                { title: 'Lembar penilaian', href: '/admin/assessment/feedback',           icon: ClipboardList },
-                { title: 'Bank soal Safety', href: '/admin/assessment/questions',          icon: FileQuestion },
-                { title: 'Bank soal HR',     href: '/admin/hr-assessment/questions',       icon: FileQuestion },
+            { label: 'HR', items: [
+                { title: 'Assessment',        href: '/admin/hr-assessment',           icon: UserCheck,    module: 'hr' },
+                { title: 'Bank soal',         href: '/admin/hr-assessment/questions', icon: FileQuestion, module: 'hr' },
             ]},
             { label: 'Manajemen', items: [
-                { title: 'Pengguna',       href: '/admin/users',   icon: Users },
-                { title: 'Site',           href: '/admin/sites',   icon: MapPin },
-                { title: 'Target kinerja', href: '/admin/targets', icon: Target },
+                { title: 'Pengguna',       href: '/admin/users',   icon: Users,  module: 'system' },
+                { title: 'Site',           href: '/admin/sites',   icon: MapPin, module: 'system' },
+                { title: 'Target kinerja', href: '/admin/targets', icon: Target, module: 'system' },
             ]},
-          ]
+          ], adminModules)
         : [
             { items: [
                 { title: 'Beranda', href: dashboardUrl, icon: Home },
@@ -437,7 +502,7 @@ export default function ResponsiveLayout({ children, title, showBack, backHref }
 
                 {/* Mobile bottom nav */}
                 {isAdmin ? (
-                    <AdminBottomNav url={url} groups={mainNavGroups} />
+                    <AdminBottomNav url={url} groups={mainNavGroups as AdminMenuGroup[]} modules={adminModules} />
                 ) : (
                     <>
                         <BottomNav />

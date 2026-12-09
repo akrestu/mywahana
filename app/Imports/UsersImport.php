@@ -128,6 +128,12 @@ class UsersImport implements SkipsOnError, ToModel, WithChunkReading, WithHeadin
             if ($levelExplicit !== null && $existing->participation_level !== $levelExplicit) {
                 $changes['participation_level'] = $levelExplicit;
             }
+            // Akun yang sedang mengimpor tidak boleh mengubah status admin/site-nya
+            // sendiri lewat file (cegah admin System mengunci dirinya).
+            if ($existing->is(auth()->user())) {
+                unset($changes['site']);
+                $isAdminExplicit = null;
+            }
             if ($isAdminExplicit !== null && (bool) $existing->is_admin !== $isAdminExplicit) {
                 $changes['is_admin'] = $isAdminExplicit;
             }

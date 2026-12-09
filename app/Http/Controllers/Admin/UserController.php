@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\AdminModule;
 use App\Exports\UsersExport;
 use App\Exports\UsersImportTemplate;
 use App\Http\Controllers\Controller;
@@ -13,6 +14,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Maatwebsite\Excel\Facades\Excel;
 
@@ -77,6 +79,7 @@ class UserController extends Controller
             ->pluck(DB::raw('MAX(last_activity)'), 'user_id');
         $users->through(fn (User $u) => [
             ...$u->only('id', 'name', 'nik', 'email', 'jabatan', 'departemen', 'site', 'is_admin', 'participation_level', 'two_factor_confirmed_at'),
+            'admin_modules' => $u->adminModules(),
             'site_ids' => $u->sites->pluck('value')->all(),
             'last_active_at' => isset($lastActive[$u->id])
                 ? Carbon::createFromTimestamp($lastActive[$u->id])->toIso8601String()
@@ -90,6 +93,7 @@ class UserController extends Controller
                 ? Site::where('value', $adminSite)->get(['value', 'label'])
                 : Site::orderBy('label')->get(['value', 'label']),
             'admin_site' => $adminSite,
+            'admin_module_options' => AdminModule::options(),
             'level_counts' => $levelCounts,
         ]);
     }
@@ -107,10 +111,13 @@ class UserController extends Controller
             'site_ids' => ['nullable', 'array'],
             'site_ids.*' => ['string', Rule::exists('sites', 'value')],
             'is_admin' => ['boolean'],
+            'admin_modules' => ['nullable', 'array'],
+            'admin_modules.*' => [Rule::enum(AdminModule::class)],
             'participation_level' => ['required', 'in:nonstaff,staff,srstaff'],
         ]);
 
         $adminSite = $request->user()->site;
+        $isAdmin = $adminSite ? false : $request->boolean('is_admin');
 
         $user = User::create([
             'name' => $request->name,
@@ -121,7 +128,8 @@ class UserController extends Controller
             'departemen' => $request->departemen,
             // Admin site hanya boleh membuat user non-admin di site-nya sendiri.
             'site' => $adminSite ?: $request->site,
-            'is_admin' => $adminSite ? false : $request->boolean('is_admin'),
+            'is_admin' => $isAdmin,
+            'admin_modules' => $isAdmin ? $this->moduleInput($request) : null,
             'participation_level' => $request->participation_level,
         ]);
 
@@ -147,6 +155,8 @@ class UserController extends Controller
             'site_ids' => ['nullable', 'array'],
             'site_ids.*' => ['string', Rule::exists('sites', 'value')],
             'is_admin' => ['boolean'],
+            'admin_modules' => ['nullable', 'array'],
+            'admin_modules.*' => [Rule::enum(AdminModule::class)],
             'participation_level' => ['required', 'in:nonstaff,staff,srstaff'],
         ]);
 
@@ -158,6 +168,7 @@ class UserController extends Controller
             'departemen' => $request->departemen,
             'site' => $request->site,
             'is_admin' => $request->boolean('is_admin'),
+            'admin_modules' => $request->boolean('is_admin') ? $this->moduleInput($request) : null,
             'participation_level' => $request->participation_level,
         ];
 
@@ -167,11 +178,14 @@ class UserController extends Controller
             // site (menjadi admin global), atau mengubah status admin.
             $data['site'] = $adminSite;
             $data['is_admin'] = $user->is_admin;
+            $data['admin_modules'] = $user->admin_modules;
         }
 
         if ($request->filled('password')) {
             $data['password'] = Hash::make($request->password);
         }
+
+        $this->guardSystemAccess($request, $user, $data);
 
         $siteIds = $adminSite
             ? $user->sites()->pluck('sites.value')->all()
@@ -289,5 +303,65 @@ class UserController extends Controller
         $adminSite = $request->user()->site;
 
         return $adminSite ?: ($request->filled('site') ? $request->site : null);
+    }
+
+    /**
+     * Modul admin dari form. Kosong/tidak dikirim = semua modul (NULL).
+     *
+     * @return array<int, string>|null
+     */
+    private function moduleInput(Request $request): ?array
+    {
+        $modules = array_values(array_unique((array) $request->input('admin_modules', [])));
+
+        return $modules === [] || count($modules) === count(AdminModule::cases()) ? null : $modules;
+    }
+
+    /**
+     * Admin System global = admin tanpa site yang memegang modul System; hanya dia
+     * yang bisa mengelola admin lain. Cegah admin mengunci dirinya sendiri dan
+     * cegah aplikasi kehilangan admin System terakhir.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function guardSystemAccess(Request $request, User $user, array $data): void
+    {
+        if (! $this->isGlobalSystemAdmin($user)) {
+            return;
+        }
+
+        $after = (clone $user)->forceFill([
+            'is_admin' => $data['is_admin'],
+            'admin_modules' => $data['admin_modules'],
+            'site' => $data['site'],
+        ]);
+
+        if ($this->isGlobalSystemAdmin($after)) {
+            return;
+        }
+
+        if ($user->is($request->user())) {
+            throw ValidationException::withMessages([
+                'admin_modules' => 'Anda tidak dapat mencabut akses admin System (atau mengikat site) dari akun Anda sendiri.',
+            ]);
+        }
+
+        $others = User::where('is_admin', true)
+            ->whereNull('site')
+            ->whereKeyNot($user->id)
+            ->get()
+            ->filter(fn (User $u) => $u->hasAdminModule('system'))
+            ->count();
+
+        if ($others === 0) {
+            throw ValidationException::withMessages([
+                'admin_modules' => 'Minimal harus ada satu admin System tanpa site.',
+            ]);
+        }
+    }
+
+    private function isGlobalSystemAdmin(User $user): bool
+    {
+        return blank($user->site) && $user->hasAdminModule('system');
     }
 }

@@ -260,7 +260,7 @@ abstract class InspeksiFormController extends Controller
         $user = $request->user();
 
         abort_unless(
-            $user->is_admin
+            $user->hasAdminModule('safety')
                 || $user->id === $record->user_id
                 || $user->id === $record->re_inspektor_id
                 || $record->peserta()->where('user_id', $user->id)->exists(),

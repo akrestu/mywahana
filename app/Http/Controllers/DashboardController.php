@@ -28,6 +28,12 @@ class DashboardController extends Controller
         $user = $request->user();
 
         if ($user->is_admin) {
+            // Ringkasan admin saat ini berisi KPI K3. Admin modul lain diarahkan
+            // ke halaman pertama modulnya sampai ringkasan per modul tersedia.
+            if (! $user->hasAdminModule('safety')) {
+                return redirect($user->hasAdminModule('hr') ? '/admin/hr-assessment' : '/admin/users');
+            }
+
             return $this->adminDashboard($request);
         }
 

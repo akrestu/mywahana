@@ -57,6 +57,7 @@ type UserRecord = {
     site_ids: string[];
     participation_level: string | null;
     is_admin: boolean;
+    admin_modules?: string[];
     two_factor_confirmed_at?: string | null;
     last_active_at?: string | null;
 };
@@ -90,6 +91,7 @@ type Props = {
     filters: Filters;
     sites: SiteOption[];
     admin_site: string | null;
+    admin_module_options?: SiteOption[];
     level_counts?: LevelCounts;
 };
 
@@ -185,20 +187,55 @@ type PanelFields = {
     site: string;
     site_ids: string[];
     is_admin: boolean;
+    admin_modules: string[];
     participation_level: Level;
 };
+
+const MODULE_BADGE: Record<string, { label: string; cls: string }> = {
+    safety: { label: 'Safety', cls: 'bg-warning-soft text-warning' },
+    hr: { label: 'HR', cls: 'bg-info-soft text-info' },
+    system: { label: 'Sistem', cls: 'bg-muted text-foreground' },
+};
+
+/** Small chips under the "Admin" level badge listing the admin modules held. */
+function ModuleBadges({ modules }: { modules: string[] }) {
+    const all = Object.keys(MODULE_BADGE).every((m) => modules.includes(m));
+    const items = all
+        ? [{ key: 'all', label: 'Semua modul', cls: 'bg-accent-soft text-foreground' }]
+        : modules
+              .filter((m) => MODULE_BADGE[m])
+              .map((m) => ({ key: m, ...MODULE_BADGE[m] }));
+
+    return (
+        <span className="mt-1.5 flex flex-wrap gap-1" aria-label="Modul admin">
+            {items.map((i) => (
+                <span
+                    key={i.key}
+                    className={cn(
+                        'rounded-full px-2 py-0.5 text-[10px] font-semibold whitespace-nowrap',
+                        i.cls,
+                    )}
+                >
+                    {i.label}
+                </span>
+            ))}
+        </span>
+    );
+}
 
 /** Right-hand edit/create panel from AUsers.html. */
 function UserPanel({
     user,
     sites,
     adminSite,
+    moduleOptions,
     onClose,
     onDelete,
 }: {
     user: UserRecord | null;
     sites: SiteOption[];
     adminSite: string | null;
+    moduleOptions: SiteOption[];
     onClose: () => void;
     onDelete: (u: UserRecord) => void;
 }) {
@@ -215,6 +252,9 @@ function UserPanel({
         site: user?.site ?? adminSite ?? '',
         site_ids: user?.site_ids ?? [],
         is_admin: user?.is_admin ?? false,
+        admin_modules: user?.is_admin
+            ? (user.admin_modules ?? [])
+            : moduleOptions.map((m) => m.value),
         participation_level: (user?.participation_level as Level) ?? 'nonstaff',
     });
     const { data, setData, errors, processing } = form;
@@ -430,6 +470,46 @@ function UserPanel({
                     </label>
                 )}
 
+                {!adminSite && !data.is_admin && errors.admin_modules && (
+                    <p className="-mt-1 text-[12px] text-destructive">{errors.admin_modules}</p>
+                )}
+
+                {!adminSite && data.is_admin && (
+                    <fieldset className="-mt-1 flex flex-col gap-1 rounded-[14px] border border-border bg-muted/40 px-3 py-2.5">
+                        <legend className="sr-only">Modul admin</legend>
+                        <p className="text-[12px] font-semibold text-muted-foreground">
+                            Modul yang dikelola
+                        </p>
+                        {moduleOptions.map((m) => (
+                            <label
+                                key={m.value}
+                                className="flex min-h-10 items-center gap-2.5 text-[13px] font-medium"
+                            >
+                                <Checkbox
+                                    checked={data.admin_modules.includes(m.value)}
+                                    onCheckedChange={(v) =>
+                                        setData(
+                                            'admin_modules',
+                                            v
+                                                ? [...data.admin_modules, m.value]
+                                                : data.admin_modules.filter((x) => x !== m.value),
+                                        )
+                                    }
+                                />
+                                {m.label}
+                            </label>
+                        ))}
+                        {data.admin_modules.length === 0 && (
+                            <p className="text-[12px] text-muted-foreground">
+                                Tidak ada yang dipilih = akses semua modul.
+                            </p>
+                        )}
+                        {errors.admin_modules && (
+                            <p className="text-[12px] text-destructive">{errors.admin_modules}</p>
+                        )}
+                    </fieldset>
+                )}
+
                 {showPassword && (
                     <>
                         <Field
@@ -505,6 +585,7 @@ export default function AdminUsers({
     filters,
     sites,
     admin_site,
+    admin_module_options = [],
     level_counts,
 }: Props) {
     const siteLabel = (value: string | null) =>
@@ -799,6 +880,11 @@ export default function AdminUsers({
                                                     >
                                                         {level.label}
                                                     </span>
+                                                    {u.is_admin && (
+                                                        <ModuleBadges
+                                                            modules={u.admin_modules ?? []}
+                                                        />
+                                                    )}
                                                 </td>
                                                 <td className="whitespace-nowrap">
                                                     {siteLabel(u.site)}
@@ -834,6 +920,7 @@ export default function AdminUsers({
                         user={panel === 'new' ? null : panel}
                         sites={sites}
                         adminSite={admin_site}
+                        moduleOptions={admin_module_options}
                         onClose={() => setPanel(null)}
                         onDelete={(u) => setToDelete(u)}
                     />

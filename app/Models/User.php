@@ -4,6 +4,7 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Concerns\HasTeams;
+use App\Enums\AdminModule;
 use Carbon\Carbon;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Builder;
@@ -20,7 +21,7 @@ class User extends Authenticatable implements PasskeyUser
 {
     protected $fillable = [
         'name', 'nik', 'email', 'password', 'current_team_id',
-        'jabatan', 'departemen', 'site', 'is_admin', 'participation_level', 'avatar',
+        'jabatan', 'departemen', 'site', 'is_admin', 'admin_modules', 'participation_level', 'avatar',
     ];
 
     protected $hidden = [
@@ -42,7 +43,34 @@ class User extends Authenticatable implements PasskeyUser
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
             'is_admin' => 'boolean',
+            'admin_modules' => 'array',
         ];
+    }
+
+    /**
+     * Modul admin yang dipegang user. Admin dengan admin_modules NULL (data lama)
+     * dianggap memegang semua modul.
+     *
+     * @return array<int, string>
+     */
+    public function adminModules(): array
+    {
+        if (! $this->is_admin) {
+            return [];
+        }
+
+        if ($this->admin_modules === null) {
+            return AdminModule::values();
+        }
+
+        return array_values(array_intersect(AdminModule::values(), $this->admin_modules));
+    }
+
+    public function hasAdminModule(AdminModule|string $module): bool
+    {
+        $value = $module instanceof AdminModule ? $module->value : $module;
+
+        return in_array($value, $this->adminModules(), true);
     }
 
     public function bugarSelamats()

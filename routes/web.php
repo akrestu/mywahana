@@ -150,87 +150,99 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware(['admin'])->prefix('admin')->name('admin.')->group(function () {
         Route::get('/', fn () => redirect()->route('app.home'))->name('index');
 
-        // Monitoring data per site: daftar, export, hapus satu/batch/rentang
-        $siteRecords = [
-            'bugar-selamat' => ['bugar-selamat', AdminBugarSelamatController::class],
-            'laporan-bahaya' => ['laporan-bahaya', AdminLaporanBahayaController::class],
-            'observasi-keselamatan' => ['ok', AdminObservasiKeselamatanController::class],
-            'komunikasi-jsa' => ['komunikasi-jsa', AdminKomunikasiJsaController::class],
-            'inspeksi-kantor' => ['inspeksi-kantor', AdminInspeksiKantorController::class],
-            'inspeksi-tambang' => ['inspeksi-tambang', AdminInspeksiTambangController::class],
-            'inspeksi-workshop' => ['inspeksi-workshop', AdminInspeksiWorkshopController::class],
-            'inspeksi-mess' => ['inspeksi-mess', AdminInspeksiMessController::class],
-        ];
+        // ── Modul K3 / Safety ──────────────────────────────────────────
+        Route::middleware('admin:safety')->group(function () {
+            // Monitoring data per site: daftar, export, hapus satu/batch/rentang
+            $siteRecords = [
+                'bugar-selamat' => ['bugar-selamat', AdminBugarSelamatController::class],
+                'laporan-bahaya' => ['laporan-bahaya', AdminLaporanBahayaController::class],
+                'observasi-keselamatan' => ['ok', AdminObservasiKeselamatanController::class],
+                'komunikasi-jsa' => ['komunikasi-jsa', AdminKomunikasiJsaController::class],
+                'inspeksi-kantor' => ['inspeksi-kantor', AdminInspeksiKantorController::class],
+                'inspeksi-tambang' => ['inspeksi-tambang', AdminInspeksiTambangController::class],
+                'inspeksi-workshop' => ['inspeksi-workshop', AdminInspeksiWorkshopController::class],
+                'inspeksi-mess' => ['inspeksi-mess', AdminInspeksiMessController::class],
+            ];
 
-        foreach ($siteRecords as $path => [$name, $controller]) {
-            Route::get("/{$path}/export", [$controller, 'export'])->name("{$name}.export");
-            Route::get("/{$path}", [$controller, 'index'])->name($name);
-            Route::delete("/{$path}/batch", [$controller, 'batchDestroy'])->name("{$name}.batch-destroy");
-            Route::post("/{$path}/delete-range", [$controller, 'destroyRange'])->name("{$name}.delete-range");
-            Route::delete("/{$path}/{record}", [$controller, 'destroy'])->whereNumber('record')->name("{$name}.destroy");
-        }
+            foreach ($siteRecords as $path => [$name, $controller]) {
+                Route::get("/{$path}/export", [$controller, 'export'])->name("{$name}.export");
+                Route::get("/{$path}", [$controller, 'index'])->name($name);
+                Route::delete("/{$path}/batch", [$controller, 'batchDestroy'])->name("{$name}.batch-destroy");
+                Route::post("/{$path}/delete-range", [$controller, 'destroyRange'])->name("{$name}.delete-range");
+                Route::delete("/{$path}/{record}", [$controller, 'destroy'])->whereNumber('record')->name("{$name}.destroy");
+            }
 
-        Route::patch('/laporan-bahaya/{laporanBahaya}/status', [AdminLaporanBahayaController::class, 'updateStatus'])->name('laporan-bahaya.update-status');
+            Route::patch('/laporan-bahaya/{laporanBahaya}/status', [AdminLaporanBahayaController::class, 'updateStatus'])->name('laporan-bahaya.update-status');
 
-        // Assessment monitoring
-        Route::get('/assessment', [AdminSafetyAssessmentController::class, 'index'])->name('assessment');
-        Route::get('/assessment/export', [AdminSafetyAssessmentController::class, 'export'])->name('assessment.export');
-        Route::get('/assessment/feedback', [AssessmentFeedbackController::class, 'adminIndex'])->name('assessment.feedback');
-        Route::get('/assessment/feedback/export', [AssessmentFeedbackController::class, 'export'])->name('assessment.feedback.export');
-        Route::get('/assessment/export-soal', [AdminSafetyAssessmentController::class, 'exportQuestionStats'])->name('assessment.export-soal');
-        Route::delete('/assessment/batch', [AdminSafetyAssessmentController::class, 'batchDestroy'])->name('assessment.batch-destroy');
-        Route::post('/assessment/delete-range', [AdminSafetyAssessmentController::class, 'destroyRange'])->name('assessment.delete-range');
+            // Assessment monitoring
+            Route::get('/assessment', [AdminSafetyAssessmentController::class, 'index'])->name('assessment');
+            Route::get('/assessment/export', [AdminSafetyAssessmentController::class, 'export'])->name('assessment.export');
+            Route::get('/assessment/feedback', [AssessmentFeedbackController::class, 'adminIndex'])->name('assessment.feedback');
+            Route::get('/assessment/feedback/export', [AssessmentFeedbackController::class, 'export'])->name('assessment.feedback.export');
+            Route::get('/assessment/export-soal', [AdminSafetyAssessmentController::class, 'exportQuestionStats'])->name('assessment.export-soal');
+            Route::delete('/assessment/batch', [AdminSafetyAssessmentController::class, 'batchDestroy'])->name('assessment.batch-destroy');
+            Route::post('/assessment/delete-range', [AdminSafetyAssessmentController::class, 'destroyRange'])->name('assessment.delete-range');
 
-        // Bank soal - Assessment Safety
-        Route::get('/assessment/questions', [AssessmentQuestionController::class, 'index'])->name('assessment.questions.index');
-        Route::post('/assessment/questions', [AssessmentQuestionController::class, 'store'])->name('assessment.questions.store');
-        Route::get('/assessment/questions/export', [AssessmentQuestionController::class, 'export'])->name('assessment.questions.export');
-        Route::get('/assessment/questions/import-template', [AssessmentQuestionController::class, 'importTemplate'])->name('assessment.questions.import-template');
-        Route::post('/assessment/questions/import', [AssessmentQuestionController::class, 'import'])->name('assessment.questions.import');
-        Route::delete('/assessment/questions/batch', [AssessmentQuestionController::class, 'batchDestroy'])->name('assessment.questions.batch-destroy');
-        Route::put('/assessment/questions/{assessmentQuestion}', [AssessmentQuestionController::class, 'update'])->name('assessment.questions.update');
-        Route::delete('/assessment/questions/{assessmentQuestion}', [AssessmentQuestionController::class, 'destroy'])->name('assessment.questions.destroy');
+            // Bank soal - Assessment Safety
+            Route::get('/assessment/questions', [AssessmentQuestionController::class, 'index'])->name('assessment.questions.index');
+            Route::post('/assessment/questions', [AssessmentQuestionController::class, 'store'])->name('assessment.questions.store');
+            Route::get('/assessment/questions/export', [AssessmentQuestionController::class, 'export'])->name('assessment.questions.export');
+            Route::get('/assessment/questions/import-template', [AssessmentQuestionController::class, 'importTemplate'])->name('assessment.questions.import-template');
+            Route::post('/assessment/questions/import', [AssessmentQuestionController::class, 'import'])->name('assessment.questions.import');
+            Route::delete('/assessment/questions/batch', [AssessmentQuestionController::class, 'batchDestroy'])->name('assessment.questions.batch-destroy');
+            Route::put('/assessment/questions/{assessmentQuestion}', [AssessmentQuestionController::class, 'update'])->name('assessment.questions.update');
+            Route::delete('/assessment/questions/{assessmentQuestion}', [AssessmentQuestionController::class, 'destroy'])->name('assessment.questions.destroy');
 
-        Route::delete('/assessment/{session}', [AdminSafetyAssessmentController::class, 'destroy'])->whereNumber('session')->name('assessment.destroy');
-        Route::get('/hr-assessment', [AdminHrAssessmentController::class, 'index'])->name('hr-assessment');
-        Route::get('/hr-assessment/export', [AdminHrAssessmentController::class, 'export'])->name('hr-assessment.export');
-        Route::get('/hr-assessment/export-soal', [AdminHrAssessmentController::class, 'exportQuestionStats'])->name('hr-assessment.export-soal');
-        Route::delete('/hr-assessment/batch', [AdminHrAssessmentController::class, 'batchDestroy'])->name('hr-assessment.batch-destroy');
-        Route::post('/hr-assessment/delete-range', [AdminHrAssessmentController::class, 'destroyRange'])->name('hr-assessment.delete-range');
+            Route::delete('/assessment/{session}', [AdminSafetyAssessmentController::class, 'destroy'])->whereNumber('session')->name('assessment.destroy');
+        });
 
-        // Bank soal - HR Assessment
-        Route::get('/hr-assessment/questions', [HrAssessmentQuestionController::class, 'index'])->name('hr-assessment.questions.index');
-        Route::post('/hr-assessment/questions', [HrAssessmentQuestionController::class, 'store'])->name('hr-assessment.questions.store');
-        Route::get('/hr-assessment/questions/export', [HrAssessmentQuestionController::class, 'export'])->name('hr-assessment.questions.export');
-        Route::get('/hr-assessment/questions/import-template', [HrAssessmentQuestionController::class, 'importTemplate'])->name('hr-assessment.questions.import-template');
-        Route::post('/hr-assessment/questions/import', [HrAssessmentQuestionController::class, 'import'])->name('hr-assessment.questions.import');
-        Route::delete('/hr-assessment/questions/batch', [HrAssessmentQuestionController::class, 'batchDestroy'])->name('hr-assessment.questions.batch-destroy');
-        Route::put('/hr-assessment/questions/{hrAssessmentQuestion}', [HrAssessmentQuestionController::class, 'update'])->name('hr-assessment.questions.update');
-        Route::delete('/hr-assessment/questions/{hrAssessmentQuestion}', [HrAssessmentQuestionController::class, 'destroy'])->name('hr-assessment.questions.destroy');
-        Route::delete('/hr-assessment/{session}', [AdminHrAssessmentController::class, 'destroy'])->whereNumber('session')->name('hr-assessment.destroy');
+        // ── Modul HR ───────────────────────────────────────────────────
+        Route::middleware('admin:hr')->group(function () {
+            Route::get('/hr-assessment', [AdminHrAssessmentController::class, 'index'])->name('hr-assessment');
+            Route::get('/hr-assessment/export', [AdminHrAssessmentController::class, 'export'])->name('hr-assessment.export');
+            Route::get('/hr-assessment/export-soal', [AdminHrAssessmentController::class, 'exportQuestionStats'])->name('hr-assessment.export-soal');
+            Route::delete('/hr-assessment/batch', [AdminHrAssessmentController::class, 'batchDestroy'])->name('hr-assessment.batch-destroy');
+            Route::post('/hr-assessment/delete-range', [AdminHrAssessmentController::class, 'destroyRange'])->name('hr-assessment.delete-range');
+
+            // Bank soal - HR Assessment
+            Route::get('/hr-assessment/questions', [HrAssessmentQuestionController::class, 'index'])->name('hr-assessment.questions.index');
+            Route::post('/hr-assessment/questions', [HrAssessmentQuestionController::class, 'store'])->name('hr-assessment.questions.store');
+            Route::get('/hr-assessment/questions/export', [HrAssessmentQuestionController::class, 'export'])->name('hr-assessment.questions.export');
+            Route::get('/hr-assessment/questions/import-template', [HrAssessmentQuestionController::class, 'importTemplate'])->name('hr-assessment.questions.import-template');
+            Route::post('/hr-assessment/questions/import', [HrAssessmentQuestionController::class, 'import'])->name('hr-assessment.questions.import');
+            Route::delete('/hr-assessment/questions/batch', [HrAssessmentQuestionController::class, 'batchDestroy'])->name('hr-assessment.questions.batch-destroy');
+            Route::put('/hr-assessment/questions/{hrAssessmentQuestion}', [HrAssessmentQuestionController::class, 'update'])->name('hr-assessment.questions.update');
+            Route::delete('/hr-assessment/questions/{hrAssessmentQuestion}', [HrAssessmentQuestionController::class, 'destroy'])->name('hr-assessment.questions.destroy');
+            Route::delete('/hr-assessment/{session}', [AdminHrAssessmentController::class, 'destroy'])->whereNumber('session')->name('hr-assessment.destroy');
+        });
+
+        // Absensi induksi: modul dicek di controller sesuai {type} (safety|hr).
         Route::get('/induction-attendance/export/{type}', [AdminInductionAttendanceController::class, 'export'])
             ->name('induction-attendance.export')
             ->where('type', 'safety|hr');
 
-        // Targets
-        Route::get('/targets', [AdminTargetController::class, 'index'])->name('targets');
-        Route::patch('/targets/{level}', [AdminTargetController::class, 'update'])->name('targets.update');
+        // ── Sistem: pengguna, site, target ─────────────────────────────
+        Route::middleware('admin:system')->group(function () {
+            // Targets
+            Route::get('/targets', [AdminTargetController::class, 'index'])->name('targets');
+            Route::patch('/targets/{level}', [AdminTargetController::class, 'update'])->name('targets.update');
 
-        // User management
-        Route::get('/users/export', [AdminUserController::class, 'exportUsers'])->name('users.export');
-        Route::get('/users/import-template', [AdminUserController::class, 'importTemplate'])->name('users.import-template');
-        Route::post('/users/import', [AdminUserController::class, 'importUsers'])->name('users.import');
-        Route::post('/users', [AdminUserController::class, 'storeUser'])->name('users.store');
-        Route::put('/users/{user}', [AdminUserController::class, 'updateUser'])->name('users.update');
-        Route::delete('/users/{user}', [AdminUserController::class, 'destroyUser'])->name('users.destroy');
-        Route::get('/users', [AdminUserController::class, 'users'])->name('users');
-        Route::patch('/users/{user}/level', [AdminUserController::class, 'updateUserLevel'])->name('users.update-level');
+            // User management
+            Route::get('/users/export', [AdminUserController::class, 'exportUsers'])->name('users.export');
+            Route::get('/users/import-template', [AdminUserController::class, 'importTemplate'])->name('users.import-template');
+            Route::post('/users/import', [AdminUserController::class, 'importUsers'])->name('users.import');
+            Route::post('/users', [AdminUserController::class, 'storeUser'])->name('users.store');
+            Route::put('/users/{user}', [AdminUserController::class, 'updateUser'])->name('users.update');
+            Route::delete('/users/{user}', [AdminUserController::class, 'destroyUser'])->name('users.destroy');
+            Route::get('/users', [AdminUserController::class, 'users'])->name('users');
+            Route::patch('/users/{user}/level', [AdminUserController::class, 'updateUserLevel'])->name('users.update-level');
 
-        // Sites management
-        Route::get('/sites', [SiteController::class, 'index'])->name('sites.index');
-        Route::post('/sites', [SiteController::class, 'store'])->name('sites.store');
-        Route::put('/sites/{site}', [SiteController::class, 'update'])->name('sites.update');
-        Route::delete('/sites/{site}', [SiteController::class, 'destroy'])->name('sites.destroy');
+            // Sites management
+            Route::get('/sites', [SiteController::class, 'index'])->name('sites.index');
+            Route::post('/sites', [SiteController::class, 'store'])->name('sites.store');
+            Route::put('/sites/{site}', [SiteController::class, 'update'])->name('sites.update');
+            Route::delete('/sites/{site}', [SiteController::class, 'destroy'])->name('sites.destroy');
+        });
     });
 });
 

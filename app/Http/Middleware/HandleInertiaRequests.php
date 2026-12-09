@@ -45,6 +45,7 @@ class HandleInertiaRequests extends Middleware
             'name' => config('app.name'),
             'auth' => [
                 'user' => $user ? array_merge($user->toArray(), [
+                    'admin_modules' => $user->adminModules(),
                     'avatar_url' => $user->avatar && Storage::disk('public')->exists($user->avatar)
                         ? Storage::disk('public')->url($user->avatar)
                         : null,
