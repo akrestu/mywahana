@@ -17,7 +17,7 @@ enum AdminModule: string
         return match ($this) {
             self::Safety => 'K3 / Safety',
             self::Hr => 'HR',
-            self::System => 'Sistem (pengguna, site, target)',
+            self::System => 'Sistem (pengguna, site)',
         };
     }
 

@@ -390,6 +390,7 @@ export default function ResponsiveLayout({ children, title, showBack, backHref }
                 { title: 'Assessment',        href: '/admin/assessment',            icon: GraduationCap,  module: 'safety' },
                 { title: 'Lembar penilaian',  href: '/admin/assessment/feedback',   icon: ClipboardList,  module: 'safety' },
                 { title: 'Bank soal',         href: '/admin/assessment/questions',  icon: FileQuestion,   module: 'safety' },
+                { title: 'Target kinerja',    href: '/admin/targets',               icon: Target,         module: 'safety' },
             ]},
             { label: 'HR', items: [
                 { title: 'Assessment',        href: '/admin/hr-assessment',           icon: UserCheck,    module: 'hr' },
@@ -398,7 +399,6 @@ export default function ResponsiveLayout({ children, title, showBack, backHref }
             { label: 'Manajemen', items: [
                 { title: 'Pengguna',       href: '/admin/users',   icon: Users,  module: 'system' },
                 { title: 'Site',           href: '/admin/sites',   icon: MapPin, module: 'system' },
-                { title: 'Target kinerja', href: '/admin/targets', icon: Target, module: 'system' },
             ]},
           ], adminModules)
         : [

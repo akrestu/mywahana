@@ -27,6 +27,7 @@ test('admin HR tidak bisa membuka halaman safety dan sistem', function () {
     $this->actingAs($admin)->get('/admin/laporan-bahaya')->assertForbidden();
     $this->actingAs($admin)->get('/admin/assessment')->assertForbidden();
     $this->actingAs($admin)->get('/admin/users')->assertForbidden();
+    $this->actingAs($admin)->get('/admin/targets')->assertForbidden();
     $this->actingAs($admin)->get('/admin/induction-attendance/export/safety')->assertForbidden();
 });
 
@@ -34,6 +35,7 @@ test('admin safety tidak bisa membuka halaman HR', function () {
     $admin = moduleAdmin(['safety']);
 
     $this->actingAs($admin)->get('/admin/bugar-selamat')->assertOk();
+    $this->actingAs($admin)->get('/admin/targets')->assertOk();
     $this->actingAs($admin)->get('/admin/hr-assessment')->assertForbidden();
     $this->actingAs($admin)->get('/admin/hr-assessment/questions')->assertForbidden();
     $this->actingAs($admin)->get('/admin/sites')->assertForbidden();

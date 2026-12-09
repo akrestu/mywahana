@@ -196,6 +196,12 @@ Route::middleware(['auth'])->group(function () {
             Route::delete('/assessment/{session}', [AdminSafetyAssessmentController::class, 'destroy'])->whereNumber('session')->name('assessment.destroy');
         });
 
+        // Target kinerja partisipasi K3
+        Route::middleware('admin:safety')->group(function () {
+            Route::get('/targets', [AdminTargetController::class, 'index'])->name('targets');
+            Route::patch('/targets/{level}', [AdminTargetController::class, 'update'])->name('targets.update');
+        });
+
         // ── Modul HR ───────────────────────────────────────────────────
         Route::middleware('admin:hr')->group(function () {
             Route::get('/hr-assessment', [AdminHrAssessmentController::class, 'index'])->name('hr-assessment');
@@ -223,9 +229,6 @@ Route::middleware(['auth'])->group(function () {
 
         // ── Sistem: pengguna, site, target ─────────────────────────────
         Route::middleware('admin:system')->group(function () {
-            // Targets
-            Route::get('/targets', [AdminTargetController::class, 'index'])->name('targets');
-            Route::patch('/targets/{level}', [AdminTargetController::class, 'update'])->name('targets.update');
 
             // User management
             Route::get('/users/export', [AdminUserController::class, 'exportUsers'])->name('users.export');
