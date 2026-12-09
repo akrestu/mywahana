@@ -106,6 +106,13 @@ class UsersImport implements SkipsOnError, ToModel, WithChunkReading, WithHeadin
 
         $existing = User::where('nik', $nik)->first();
 
+        // Akun Super Admin hanya boleh diubah oleh Super Admin.
+        if ($existing && $existing->holdsSuperAdminRole() && ! auth()->user()?->isSuperAdmin()) {
+            $this->skipped++;
+
+            return null;
+        }
+
         if ($existing) {
             $changes = [];
 

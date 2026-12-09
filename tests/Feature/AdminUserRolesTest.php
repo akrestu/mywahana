@@ -120,3 +120,26 @@ test('admin non-Super Admin tidak bisa memberi akses yang tidak ia miliki', func
         ->put("/admin/users/{$target->id}", rolePayload($target, ['role_ids' => [roleId('Sistem')]]))
         ->assertSessionHasNoErrors();
 });
+
+test('akun Super Admin tersembunyi dan terlindungi dari admin non-Super Admin', function () {
+    $super = roleAdmin();
+    $sistem = roleAdmin('Sistem');
+
+    $this->actingAs($sistem)->get('/admin/users')->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('users.data', fn ($rows) => collect($rows)->doesntContain('id', $super->id))
+            ->where('role_options', fn ($roles) => collect($roles)->doesntContain('name', 'Super Admin')));
+
+    $this->actingAs($sistem)->put("/admin/users/{$super->id}", rolePayload($super, [
+        'password' => 'PasswordBaru123',
+        'password_confirmation' => 'PasswordBaru123',
+    ]))->assertNotFound();
+    $this->actingAs($sistem)->patch("/admin/users/{$super->id}/level", ['participation_level' => 'nonstaff'])->assertNotFound();
+    $this->actingAs($sistem)->delete("/admin/users/{$super->id}")->assertNotFound();
+
+    expect(User::find($super->id))->not->toBeNull();
+
+    // Super Admin lain tetap bisa melihatnya.
+    $this->actingAs(roleAdmin())->get('/admin/users')
+        ->assertInertia(fn ($page) => $page->where('users.data', fn ($rows) => collect($rows)->contains('id', $super->id)));
+});

@@ -11,6 +11,7 @@ use App\Models\Site;
 use App\Models\User;
 use App\Support\AdminAccessGuard;
 use App\Support\AdminFeatures;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -43,7 +44,7 @@ class UserController extends Controller
 
     public function users(Request $request)
     {
-        $query = User::query()->latest();
+        $query = $this->visibleUsers($request)->latest();
         $adminSite = $request->user()->site;
         $site = $this->adminSite($request);
 
@@ -96,7 +97,9 @@ class UserController extends Controller
                 ? Site::where('value', $adminSite)->get(['value', 'label'])
                 : Site::orderBy('label')->get(['value', 'label']),
             'admin_site' => $adminSite,
-            'role_options' => Role::orderByDesc('is_locked')->orderBy('name')->get(['id', 'name', 'description', 'is_locked']),
+            'role_options' => Role::query()
+                ->when(! $request->user()->isSuperAdmin(), fn ($q) => $q->where('name', '!=', config('admin-features.super_admin_role')))
+                ->orderByDesc('is_locked')->orderBy('name')->get(['id', 'name', 'description', 'is_locked']),
             'level_counts' => $levelCounts,
         ]);
     }
@@ -255,7 +258,7 @@ class UserController extends Controller
         ini_set('memory_limit', '512M');
         set_time_limit(300);
 
-        $query = User::query()->latest();
+        $query = $this->visibleUsers($request)->latest();
 
         if ($request->filled('search')) {
             $query->where(function ($q) use ($request) {
@@ -312,6 +315,9 @@ class UserController extends Controller
      */
     private function ensureManagesUser(Request $request, User $user): void
     {
+        // Akun Super Admin tidak terlihat dan tidak bisa diubah/dihapus oleh admin lain.
+        abort_if(! $request->user()->isSuperAdmin() && $user->holdsSuperAdminRole(), 404);
+
         $adminSite = $request->user()->site;
 
         if (! $adminSite) {
@@ -320,6 +326,11 @@ class UserController extends Controller
 
         abort_if($user->is_admin && ! $user->site, 403);
         abort_unless(User::whereKey($user->id)->assignedToSite($adminSite)->exists(), 403);
+    }
+
+    private function visibleUsers(Request $request): Builder
+    {
+        return User::query()->when(! $request->user()->isSuperAdmin(), fn ($q) => $q->withoutSuperAdmins());
     }
 
     private function adminSite(Request $request): ?string

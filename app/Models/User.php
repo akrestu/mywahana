@@ -137,6 +137,18 @@ class User extends Authenticatable implements PasskeyUser
         return $this->belongsToMany(Site::class);
     }
 
+    /** Sembunyikan akun Super Admin (untuk admin yang bukan Super Admin). */
+    public function scopeWithoutSuperAdmins(Builder $query): Builder
+    {
+        return $query->whereDoesntHave('roles', fn (Builder $roles) => $roles->where('name', config('admin-features.super_admin_role')));
+    }
+
+    /** Akun ini memegang peran Super Admin (tanpa melihat status is_admin). */
+    public function holdsSuperAdminRole(): bool
+    {
+        return $this->hasRole(config('admin-features.super_admin_role'));
+    }
+
     public function scopeAssignedToSite(Builder $query, string $site): Builder
     {
         return $query->where(function (Builder $query) use ($site) {
