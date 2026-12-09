@@ -1,0 +1,1 @@
+import{h as e,o as t}from"./createLucideIcon-CiD0N09W.js";var n=t();function r(){let t=(0,n.c)(4),{auth:r}=e().props,i;t[0]===r?.user?.permissions?i=t[1]:(i=r?.user?.permissions??[],t[0]=r?.user?.permissions,t[1]=i);let a=i,o;return t[2]===a?o=t[3]:(o=e=>a.includes(e),t[2]=a,t[3]=o),o}export{r as t};
