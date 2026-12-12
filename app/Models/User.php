@@ -127,6 +127,11 @@ class User extends Authenticatable implements PasskeyUser
         return $this->hasMany(InspeksiWorkshop::class);
     }
 
+    public function areaPics()
+    {
+        return $this->hasMany(AreaPic::class);
+    }
+
     public function badges()
     {
         return $this->hasMany(UserBadge::class);

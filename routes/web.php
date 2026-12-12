@@ -69,36 +69,35 @@ Route::middleware(['auth'])->group(function () {
             ->name('observasi-keselamatan.konfirmasi.store');
         Route::post('observasi-keselamatan/{observasiKeselamatan}/tolak', [ObservasiKeselamatanController::class, 'tolakKonfirmasi'])
             ->name('observasi-keselamatan.tolak');
+        Route::get('observasi-keselamatan/{observasiKeselamatan}/approval-atasan', [ObservasiKeselamatanController::class, 'approvalAtasan'])
+            ->name('observasi-keselamatan.approval-atasan');
+        Route::post('observasi-keselamatan/{observasiKeselamatan}/approval-atasan', [ObservasiKeselamatanController::class, 'storeApprovalAtasan'])
+            ->name('observasi-keselamatan.approval-atasan.store');
+        Route::post('observasi-keselamatan/{observasiKeselamatan}/tolak-atasan', [ObservasiKeselamatanController::class, 'tolakAtasan'])
+            ->name('observasi-keselamatan.tolak-atasan');
 
         // Daftar gabungan semua jenis inspeksi
         Route::get('inspeksi', [InspeksiController::class, 'index'])->name('inspeksi.index');
 
-        // Inspeksi Kantor
-        Route::resource('inspeksi-kantor', InspeksiKantorController::class)
-            ->only(['index', 'create', 'store', 'show'])
-            ->parameters(['inspeksi-kantor' => 'record']);
-        Route::get('inspeksi-kantor/{record}/pdf', [InspeksiKantorController::class, 'exportPdf'])->name('inspeksi-kantor.pdf');
-        Route::get('inspeksi-kantor/{record}/re-inspeksi', [InspeksiKantorController::class, 'reInspeksi'])->name('inspeksi-kantor.re-inspeksi');
-        Route::post('inspeksi-kantor/{record}/re-inspeksi', [InspeksiKantorController::class, 'storeReInspeksi'])->name('inspeksi-kantor.re-inspeksi.store');
-        Route::post('inspeksi-kantor/{record}/tolak', [InspeksiKantorController::class, 'tolak'])->name('inspeksi-kantor.tolak');
-
-        // Inspeksi Tambang
-        Route::resource('inspeksi-tambang', InspeksiTambangController::class)
-            ->only(['index', 'create', 'store', 'show'])
-            ->parameters(['inspeksi-tambang' => 'record']);
-        Route::get('inspeksi-tambang/{record}/pdf', [InspeksiTambangController::class, 'exportPdf'])->name('inspeksi-tambang.pdf');
-        Route::get('inspeksi-tambang/{record}/re-inspeksi', [InspeksiTambangController::class, 'reInspeksi'])->name('inspeksi-tambang.re-inspeksi');
-        Route::post('inspeksi-tambang/{record}/re-inspeksi', [InspeksiTambangController::class, 'storeReInspeksi'])->name('inspeksi-tambang.re-inspeksi.store');
-        Route::post('inspeksi-tambang/{record}/tolak', [InspeksiTambangController::class, 'tolak'])->name('inspeksi-tambang.tolak');
-
-        // Inspeksi Workshop
-        Route::resource('inspeksi-workshop', InspeksiWorkshopController::class)
-            ->only(['index', 'create', 'store', 'show'])
-            ->parameters(['inspeksi-workshop' => 'record']);
-        Route::get('inspeksi-workshop/{record}/pdf', [InspeksiWorkshopController::class, 'exportPdf'])->name('inspeksi-workshop.pdf');
-        Route::get('inspeksi-workshop/{record}/re-inspeksi', [InspeksiWorkshopController::class, 'reInspeksi'])->name('inspeksi-workshop.re-inspeksi');
-        Route::post('inspeksi-workshop/{record}/re-inspeksi', [InspeksiWorkshopController::class, 'storeReInspeksi'])->name('inspeksi-workshop.re-inspeksi.store');
-        Route::post('inspeksi-workshop/{record}/tolak', [InspeksiWorkshopController::class, 'tolak'])->name('inspeksi-workshop.tolak');
+        // Inspeksi kantor, tambang, workshop, dan mess: alur yang sama
+        foreach ([
+            'kantor' => InspeksiKantorController::class,
+            'tambang' => InspeksiTambangController::class,
+            'workshop' => InspeksiWorkshopController::class,
+            'mess' => InspeksiMessController::class,
+        ] as $slug => $controller) {
+            Route::resource("inspeksi-{$slug}", $controller)
+                ->only(['index', 'create', 'store', 'show', 'edit', 'update'])
+                ->parameters(["inspeksi-{$slug}" => 'record']);
+            Route::get("inspeksi-{$slug}/{record}/pdf", [$controller, 'exportPdf'])->name("inspeksi-{$slug}.pdf");
+            Route::get("inspeksi-{$slug}/{record}/approval", [$controller, 'approval'])->name("inspeksi-{$slug}.approval");
+            Route::post("inspeksi-{$slug}/{record}/approval", [$controller, 'storeApproval'])->name("inspeksi-{$slug}.approval.store");
+            Route::post("inspeksi-{$slug}/{record}/revisi", [$controller, 'revisi'])->name("inspeksi-{$slug}.revisi");
+            Route::post("inspeksi-{$slug}/{record}/tolak-pic", [$controller, 'tolakPic'])->name("inspeksi-{$slug}.tolak-pic");
+            Route::get("inspeksi-{$slug}/{record}/re-inspeksi", [$controller, 'reInspeksi'])->name("inspeksi-{$slug}.re-inspeksi");
+            Route::post("inspeksi-{$slug}/{record}/re-inspeksi", [$controller, 'storeReInspeksi'])->name("inspeksi-{$slug}.re-inspeksi.store");
+            Route::post("inspeksi-{$slug}/{record}/tolak", [$controller, 'tolak'])->name("inspeksi-{$slug}.tolak");
+        }
 
         // Komunikasi JSA
         Route::resource('komunikasi-jsa', KomunikasiJsaController::class)
@@ -107,15 +106,6 @@ Route::middleware(['auth'])->group(function () {
         Route::get('komunikasi-jsa/{komunikasiJsa}/konfirmasi', [KomunikasiJsaController::class, 'konfirmasi'])->name('komunikasi-jsa.konfirmasi');
         Route::post('komunikasi-jsa/{komunikasiJsa}/konfirmasi', [KomunikasiJsaController::class, 'storeKonfirmasi'])->name('komunikasi-jsa.konfirmasi.store');
         Route::post('komunikasi-jsa/{komunikasiJsa}/tolak', [KomunikasiJsaController::class, 'tolakKonfirmasi'])->name('komunikasi-jsa.tolak');
-
-        // Inspeksi Mess
-        Route::resource('inspeksi-mess', InspeksiMessController::class)
-            ->only(['index', 'create', 'store', 'show'])
-            ->parameters(['inspeksi-mess' => 'record']);
-        Route::get('inspeksi-mess/{record}/pdf', [InspeksiMessController::class, 'exportPdf'])->name('inspeksi-mess.pdf');
-        Route::get('inspeksi-mess/{record}/re-inspeksi', [InspeksiMessController::class, 'reInspeksi'])->name('inspeksi-mess.re-inspeksi');
-        Route::post('inspeksi-mess/{record}/re-inspeksi', [InspeksiMessController::class, 'storeReInspeksi'])->name('inspeksi-mess.re-inspeksi.store');
-        Route::post('inspeksi-mess/{record}/tolak', [InspeksiMessController::class, 'tolak'])->name('inspeksi-mess.tolak');
     });
 
     // Assessment

@@ -15,6 +15,9 @@ type OKRecord = {
     lokasi_kerja: string;
     status: 'menunggu_konfirmasi' | 'dikonfirmasi' | 'ditolak';
     penanggung_jawab?: UserInfo | null;
+    pekerja?: UserInfo | null;
+    atasan?: UserInfo | null;
+    atasan_status?: 'menunggu' | 'disetujui' | 'ditolak' | null;
     user?: UserInfo | null;
 };
 type Paginated = {
@@ -25,8 +28,10 @@ type Paginated = {
 type Props = {
     myRecords: Paginated;
     pendingKonfirmasi: Paginated;
+    pendingAtasan?: Paginated;
     confirmedAsPJ: Paginated;
 };
+type Tab = 'my' | 'pending' | 'atasan' | 'done';
 
 const STATUS: Record<OKRecord['status'], RecordRow['status']> = {
     menunggu_konfirmasi: { label: 'Menunggu konfirmasi', tone: 'warning' },
@@ -40,7 +45,16 @@ const EMPTY = {
     description: 'Form observasi keselamatan akan muncul di sini.',
 };
 
-function toRows(page: Paginated, mode: 'my' | 'pending' | 'done'): RecordRow[] {
+const ATASAN_STATUS: Record<
+    NonNullable<OKRecord['atasan_status']>,
+    RecordRow['status']
+> = {
+    menunggu: { label: 'Menunggu approval atasan', tone: 'warning' },
+    disetujui: { label: 'Disetujui atasan', tone: 'success' },
+    ditolak: { label: 'Ditolak atasan', tone: 'danger' },
+};
+
+function toRows(page: Paginated, mode: Tab): RecordRow[] {
     return page.data.map((r) => {
         const date = new Date(r.tanggal).toLocaleDateString('id-ID', {
             day: 'numeric',
@@ -54,18 +68,31 @@ function toRows(page: Paginated, mode: 'my' | 'pending' | 'done'): RecordRow[] {
                 : r.user
                   ? `oleh ${r.user.name}`
                   : null;
+        const pekerja = r.pekerja ? `Pekerja ${r.pekerja.name}` : null;
 
         return {
             key: r.id,
             href:
                 mode === 'pending'
                     ? `/sap/observasi-keselamatan/${r.id}/konfirmasi`
-                    : `/sap/observasi-keselamatan/${r.id}`,
+                    : mode === 'atasan'
+                      ? `/sap/observasi-keselamatan/${r.id}/approval-atasan`
+                      : `/sap/observasi-keselamatan/${r.id}`,
             tanggal: r.tanggal,
             title: r.jenis_pekerjaan,
-            subtitle: [date, r.lokasi_kerja, who].filter(Boolean).join(' · '),
-            status: STATUS[r.status] ?? STATUS.menunggu_konfirmasi,
-            action: mode === 'pending' ? 'Konfirmasi' : undefined,
+            subtitle: [date, r.lokasi_kerja, pekerja, who]
+                .filter(Boolean)
+                .join(' · '),
+            status:
+                mode === 'atasan' && r.atasan_status
+                    ? ATASAN_STATUS[r.atasan_status]
+                    : (STATUS[r.status] ?? STATUS.menunggu_konfirmasi),
+            action:
+                mode === 'pending'
+                    ? 'Konfirmasi'
+                    : mode === 'atasan'
+                      ? 'Approval'
+                      : undefined,
         };
     });
 }
@@ -73,18 +100,22 @@ function toRows(page: Paginated, mode: 'my' | 'pending' | 'done'): RecordRow[] {
 export default function ObservasiKeselamatanIndex({
     myRecords,
     pendingKonfirmasi,
+    pendingAtasan = { data: [], next_page_url: null, prev_page_url: null },
     confirmedAsPJ,
 }: Props) {
     const pending = pendingKonfirmasi.data.length;
-    const [tab, setTab] = useState<'my' | 'pending' | 'done'>(
-        pending > 0 ? 'pending' : 'my',
+    const atasan = pendingAtasan.data.length;
+    const [tab, setTab] = useState<Tab>(
+        atasan > 0 ? 'atasan' : pending > 0 ? 'pending' : 'my',
     );
     const page =
         tab === 'my'
             ? myRecords
             : tab === 'pending'
               ? pendingKonfirmasi
-              : confirmedAsPJ;
+              : tab === 'atasan'
+                ? pendingAtasan
+                : confirmedAsPJ;
 
     return (
         <>
@@ -118,7 +149,12 @@ export default function ObservasiKeselamatanIndex({
                             label: 'Perlu konfirmasi',
                             count: pending,
                         },
-                        { key: 'done', label: 'Riwayat PJ' },
+                        {
+                            key: 'atasan',
+                            label: 'Approval atasan',
+                            count: atasan,
+                        },
+                        { key: 'done', label: 'Riwayat' },
                     ]}
                 />
 

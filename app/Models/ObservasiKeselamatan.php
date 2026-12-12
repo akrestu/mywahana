@@ -14,6 +14,8 @@ class ObservasiKeselamatan extends Model
         'user_id',
         'site',
         'penanggung_jawab_id',
+        'pekerja_id',
+        'atasan_id',
         'tanggal',
         'jenis_pekerjaan',
         'lokasi_kerja',
@@ -86,12 +88,20 @@ class ObservasiKeselamatan extends Model
         'pj_dikonfirmasi_at',
         'pj_tolak_alasan',
         'pj_ditolak_at',
+        // Approval atasan pekerja
+        'atasan_status',
+        'atasan_signature',
+        'atasan_disetujui_at',
+        'atasan_tolak_alasan',
+        'atasan_ditolak_at',
     ];
 
     protected $casts = [
         'tanggal' => 'date',
         'status_temuan' => 'array',
         'pj_dikonfirmasi_at' => 'datetime',
+        'atasan_disetujui_at' => 'datetime',
+        'atasan_ditolak_at' => 'datetime',
         'pj_ditolak_at' => 'datetime',
     ];
 
@@ -103,6 +113,30 @@ class ObservasiKeselamatan extends Model
     public function penanggungJawab(): BelongsTo
     {
         return $this->belongsTo(User::class, 'penanggung_jawab_id');
+    }
+
+    /** Pekerja yang diobservasi. */
+    public function pekerja(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'pekerja_id');
+    }
+
+    /** Atasan pekerja yang memberi approval. */
+    public function atasan(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'atasan_id');
+    }
+
+    /**
+     * Level yang boleh menjadi atasan untuk level pekerja: nonstaff → staff/sr.staff,
+     * staff → sr.staff, sr.staff → sesama sr.staff.
+     */
+    public static function atasanLevelsFor(?string $level): array
+    {
+        return match ($level) {
+            'srstaff', 'staff' => ['srstaff'],
+            default => ['staff', 'srstaff'],
+        };
     }
 
     public function hasBeresiko(): bool

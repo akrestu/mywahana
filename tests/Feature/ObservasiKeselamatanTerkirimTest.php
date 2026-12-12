@@ -9,8 +9,21 @@ beforeEach(function () {
     Site::create(['value' => 'BAU', 'label' => 'PT. WBK Site BAU', 'locations' => ['Pit 1']]);
 });
 
+/** Pekerja non staff dan atasannya (staff) di site BAU. */
+function observasiPekerjaAtasan(): array
+{
+    return [
+        'pekerja_id' => User::factory()->create(['site' => 'BAU', 'participation_level' => 'nonstaff'])->id,
+        'atasan_id' => User::factory()->create(['site' => 'BAU', 'participation_level' => 'staff'])->id,
+    ];
+}
+
 function observasiPayload(array $overrides = []): array
 {
+    if (! array_key_exists('pekerja_id', $overrides)) {
+        $overrides = [...observasiPekerjaAtasan(), ...$overrides];
+    }
+
     return array_merge([
         'site' => 'BAU',
         'tanggal' => today()->toDateString(),

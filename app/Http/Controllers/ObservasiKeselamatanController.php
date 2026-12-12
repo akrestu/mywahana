@@ -5,11 +5,13 @@ namespace App\Http\Controllers;
 use App\Models\ObservasiKeselamatan;
 use App\Models\Site;
 use App\Models\User;
+use App\Notifications\ObservasiKeselamatanApprovalAtasan;
 use App\Notifications\ObservasiKeselamatanKonfirmasi;
 use App\Rules\Signature;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 class ObservasiKeselamatanController extends Controller
@@ -19,7 +21,7 @@ class ObservasiKeselamatanController extends Controller
         $user = $request->user();
 
         $myRecords = ObservasiKeselamatan::where('user_id', $user->id)
-            ->with('penanggungJawab:id,name,jabatan')
+            ->with('penanggungJawab:id,name,jabatan', 'pekerja:id,name', 'atasan:id,name')
             ->orderByDesc('tanggal')
             ->orderByDesc('created_at')
             ->paginate(15, pageName: 'my_page');
@@ -32,10 +34,21 @@ class ObservasiKeselamatanController extends Controller
             ->orderByDesc('created_at')
             ->paginate(15, pageName: 'pj_page');
 
-        $confirmedAsPJ = ObservasiKeselamatan::where('penanggung_jawab_id', $user->id)
-            ->where('user_id', '!=', $user->id)
-            ->whereIn('status', ['dikonfirmasi', 'ditolak'])
-            ->with('user:id,name,nik,jabatan,site')
+        $pendingAtasan = ObservasiKeselamatan::where('atasan_id', $user->id)
+            ->where('atasan_status', 'menunggu')
+            ->with('user:id,name,nik,jabatan,site', 'pekerja:id,name')
+            ->orderByDesc('tanggal')
+            ->orderByDesc('created_at')
+            ->paginate(15, pageName: 'atasan_page');
+
+        // Sudah diputuskan oleh user sebagai PJ atau sebagai atasan pekerja.
+        $confirmedAsPJ = ObservasiKeselamatan::where(fn ($q) => $q
+            ->where(fn ($pj) => $pj->where('penanggung_jawab_id', $user->id)
+                ->where('user_id', '!=', $user->id)
+                ->whereIn('status', ['dikonfirmasi', 'ditolak']))
+            ->orWhere(fn ($at) => $at->where('atasan_id', $user->id)
+                ->whereIn('atasan_status', ['disetujui', 'ditolak'])))
+            ->with('user:id,name,nik,jabatan,site', 'pekerja:id,name')
             ->orderByDesc('tanggal')
             ->orderByDesc('created_at')
             ->paginate(15, pageName: 'pj_confirmed_page');
@@ -43,6 +56,7 @@ class ObservasiKeselamatanController extends Controller
         return Inertia::render('sap/observasi-keselamatan/index', [
             'myRecords' => $myRecords,
             'pendingKonfirmasi' => $pendingKonfirmasi,
+            'pendingAtasan' => $pendingAtasan,
             'confirmedAsPJ' => $confirmedAsPJ,
         ]);
     }
@@ -58,16 +72,34 @@ class ObservasiKeselamatanController extends Controller
                     ->orWhereHas('sites', fn ($sites) => $sites->whereIn('value', $siteValues));
             })
             ->orderBy('name')
-            ->get(['id', 'name', 'nik', 'jabatan', 'site'])
+            ->get(['id', 'name', 'nik', 'jabatan', 'departemen', 'site', 'participation_level'])
             ->map(fn (User $staff) => [
                 'id' => $staff->id, 'name' => $staff->name, 'nik' => $staff->nik,
                 'jabatan' => $staff->jabatan, 'site' => $staff->site,
+                'participation_level' => $staff->participation_level,
+                'departemen' => $staff->departemen,
                 'sites' => $staff->assignedSiteValues(),
             ]);
 
+        // Pekerja yang bisa diobservasi: semua pengguna di site pengamat.
+        $workers = User::with('sites:id,value')
+            ->where('id', '!=', $user->id)
+            ->where(fn ($query) => $query->whereIn('site', $siteValues)
+                ->orWhereHas('sites', fn ($sites) => $sites->whereIn('value', $siteValues)))
+            ->orderBy('name')
+            ->get(['id', 'name', 'nik', 'jabatan', 'departemen', 'site', 'participation_level'])
+            ->map(fn (User $w) => [
+                'id' => $w->id, 'name' => $w->name, 'nik' => $w->nik,
+                'jabatan' => $w->jabatan, 'site' => $w->site,
+                'participation_level' => $w->participation_level ?? 'nonstaff',
+                'departemen' => $w->departemen,
+                'sites' => $w->assignedSiteValues(),
+            ]);
+
         return Inertia::render('sap/observasi-keselamatan/create', [
-            'user' => $user->only('name', 'nik', 'jabatan', 'site'),
+            'user' => $user->only('id', 'name', 'nik', 'jabatan', 'site'),
             'staffUsers' => $staffUsers,
+            'workers' => $workers,
             'sites' => Site::whereIn('value', $siteValues)->orderBy('label')->get(['value', 'label', 'locations']),
         ]);
     }
@@ -79,6 +111,8 @@ class ObservasiKeselamatanController extends Controller
         $validated = $request->validate([
             'site' => ['required', 'string', Rule::exists('sites', 'value')],
             'penanggung_jawab_id' => ['nullable', 'exists:users,id'],
+            'pekerja_id' => ['required', 'exists:users,id'],
+            'atasan_id' => ['required', 'exists:users,id', 'different:pekerja_id'],
             'tanggal' => ['required', 'date', 'before_or_equal:today'],
             'jenis_pekerjaan' => ['required', 'string', 'max:255'],
             'lokasi_kerja' => ['required', 'string', 'max:255'],
@@ -150,6 +184,10 @@ class ObservasiKeselamatanController extends Controller
             'status_temuan' => ['nullable', 'array'],
             'status_temuan.*' => ['string', 'in:sudah_selesai,perlu_penanganan,sedang_diperbaiki,menunggu_material'],
             'catatan' => ['nullable', 'string'],
+        ], [
+            'pekerja_id.required' => 'Pilih pekerja yang diobservasi.',
+            'atasan_id.required' => 'Pilih atasan pekerja untuk approval.',
+            'atasan_id.different' => 'Atasan tidak boleh pekerja yang sama.',
         ]);
 
         $actor = $request->user()->load('sites:id,value');
@@ -166,12 +204,35 @@ class ObservasiKeselamatanController extends Controller
             ]);
         }
 
-        $ok = $request->user()->observasiKeselamatans()->create($validated);
+        $pekerja = User::whereKey($validated['pekerja_id'])->assignedToSite($validated['site'])->first();
+        if (! $pekerja) {
+            throw ValidationException::withMessages(['pekerja_id' => 'Pekerja harus berada di site yang dipilih.']);
+        }
+
+        $atasanValid = User::whereKey($validated['atasan_id'])
+            ->whereKeyNot($actor->id)
+            ->whereIn('participation_level', ObservasiKeselamatan::atasanLevelsFor($pekerja->participation_level))
+            // Atasan dari departemen yang sama, bila departemen pekerja terisi.
+            ->when($pekerja->departemen, fn ($q, $dept) => $q->where('departemen', $dept))
+            ->assignedToSite($validated['site'])
+            ->exists();
+        if (! $atasanValid) {
+            throw ValidationException::withMessages([
+                'atasan_id' => 'Atasan harus berada di site dan departemen yang sama dengan level di atas pekerja.',
+            ]);
+        }
+
+        $ok = $request->user()->observasiKeselamatans()->create([
+            ...$validated,
+            'atasan_status' => 'menunggu',
+        ]);
+
+        $ok->load('user', 'pekerja', 'atasan');
 
         if ($ok->penanggungJawab) {
-            $ok->load('user');
             $ok->penanggungJawab->notify(new ObservasiKeselamatanKonfirmasi($ok));
         }
+        $ok->atasan->notify(new ObservasiKeselamatanApprovalAtasan($ok, 'menunggu'));
 
         return redirect()->route('sap.observasi-keselamatan.show', [$ok, 'terkirim' => 1]);
     }
@@ -181,15 +242,17 @@ class ObservasiKeselamatanController extends Controller
         abort_unless(
             $request->user()->can('safety.observasi.view')
                 || $request->user()->id === $observasiKeselamatan->user_id
-                || $request->user()->id === $observasiKeselamatan->penanggung_jawab_id,
+                || $request->user()->id === $observasiKeselamatan->penanggung_jawab_id
+                || $request->user()->id === $observasiKeselamatan->atasan_id,
             403
         );
 
-        $observasiKeselamatan->load('user:id,name,nik,jabatan,site', 'penanggungJawab:id,name,nik,jabatan,site');
+        $observasiKeselamatan->load('user:id,name,nik,jabatan,site', 'penanggungJawab:id,name,nik,jabatan,site', 'pekerja:id,name,nik,jabatan,site', 'atasan:id,name,nik,jabatan,site');
 
         return Inertia::render('sap/observasi-keselamatan/show', [
             'record' => $observasiKeselamatan,
             'is_pj' => $request->user()->id === $observasiKeselamatan->penanggung_jawab_id,
+            'is_atasan' => $request->user()->id === $observasiKeselamatan->atasan_id,
             'terkirim' => $request->boolean('terkirim') && $request->user()->id === $observasiKeselamatan->user_id,
         ]);
     }
@@ -272,16 +335,93 @@ class ObservasiKeselamatanController extends Controller
         return redirect()->route('sap.observasi-keselamatan.index');
     }
 
+    public function approvalAtasan(Request $request, ObservasiKeselamatan $observasiKeselamatan)
+    {
+        abort_unless($request->user()->id === $observasiKeselamatan->atasan_id, 403);
+
+        if ($observasiKeselamatan->atasan_status !== 'menunggu') {
+            Inertia::flash('toast', ['type' => 'info', 'message' => 'Form ini sudah diproses.']);
+
+            return redirect()->route('sap.observasi-keselamatan.show', $observasiKeselamatan);
+        }
+
+        $observasiKeselamatan->load('user:id,name,nik,jabatan,site', 'penanggungJawab:id,name,jabatan', 'pekerja:id,name,nik,jabatan', 'atasan:id,name,jabatan');
+
+        return Inertia::render('sap/observasi-keselamatan/approval-atasan', [
+            'record' => $observasiKeselamatan,
+        ]);
+    }
+
+    public function storeApprovalAtasan(Request $request, ObservasiKeselamatan $observasiKeselamatan)
+    {
+        $this->ensurePendingForAtasan($request, $observasiKeselamatan);
+
+        $validated = $request->validate([
+            'atasan_signature' => ['required', new Signature],
+        ]);
+
+        $observasiKeselamatan->update([
+            'atasan_signature' => $validated['atasan_signature'],
+            'atasan_status' => 'disetujui',
+            'atasan_disetujui_at' => now(),
+        ]);
+
+        $this->markAtasanNotificationRead($request, $observasiKeselamatan);
+        $observasiKeselamatan->load('user', 'pekerja', 'atasan');
+        $observasiKeselamatan->user->notify(new ObservasiKeselamatanApprovalAtasan($observasiKeselamatan, 'disetujui'));
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Approval berhasil disimpan.']);
+
+        return redirect()->route('sap.observasi-keselamatan.index');
+    }
+
+    public function tolakAtasan(Request $request, ObservasiKeselamatan $observasiKeselamatan)
+    {
+        $this->ensurePendingForAtasan($request, $observasiKeselamatan);
+
+        $validated = $request->validate([
+            'alasan' => ['required', 'string', 'max:1000'],
+        ]);
+
+        $observasiKeselamatan->update([
+            'atasan_status' => 'ditolak',
+            'atasan_tolak_alasan' => $validated['alasan'],
+            'atasan_ditolak_at' => now(),
+        ]);
+
+        $this->markAtasanNotificationRead($request, $observasiKeselamatan);
+        $observasiKeselamatan->load('user', 'pekerja', 'atasan');
+        $observasiKeselamatan->user->notify(new ObservasiKeselamatanApprovalAtasan($observasiKeselamatan, 'ditolak'));
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Penolakan berhasil disimpan.']);
+
+        return redirect()->route('sap.observasi-keselamatan.index');
+    }
+
+    private function ensurePendingForAtasan(Request $request, ObservasiKeselamatan $record): void
+    {
+        abort_unless($request->user()->id === $record->atasan_id, 403);
+        abort_if($record->atasan_status !== 'menunggu', 403, 'Form ini sudah diproses.');
+    }
+
+    private function markAtasanNotificationRead(Request $request, ObservasiKeselamatan $record): void
+    {
+        $request->user()->unreadNotifications()
+            ->whereJsonContains('data->url', "/sap/observasi-keselamatan/{$record->id}/approval-atasan")
+            ->update(['read_at' => now()]);
+    }
+
     public function exportPdf(Request $request, ObservasiKeselamatan $observasiKeselamatan)
     {
         abort_unless(
             $request->user()->can('safety.observasi.view')
                 || $request->user()->id === $observasiKeselamatan->user_id
-                || $request->user()->id === $observasiKeselamatan->penanggung_jawab_id,
+                || $request->user()->id === $observasiKeselamatan->penanggung_jawab_id
+                || $request->user()->id === $observasiKeselamatan->atasan_id,
             403
         );
 
-        $observasiKeselamatan->load('user:id,name,nik,jabatan,site', 'penanggungJawab:id,name,nik,jabatan,site');
+        $observasiKeselamatan->load('user:id,name,nik,jabatan,site', 'penanggungJawab:id,name,nik,jabatan,site', 'pekerja:id,name,nik,jabatan,site', 'atasan:id,name,nik,jabatan,site');
 
         $pdf = Pdf::loadView('pdf.observasi-keselamatan', [
             'record' => $observasiKeselamatan,

@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import type { Auth } from '@/types';
 
 type Status = 'menunggu_konfirmasi' | 'dikonfirmasi' | 'ditolak';
+type AtasanStatus = 'menunggu' | 'disetujui' | 'ditolak';
 type Props = {
     record: ObservasiRecord & {
         status: Status;
@@ -23,9 +24,40 @@ type Props = {
         pj_tolak_alasan: string | null;
         pj_dikonfirmasi_at: string | null;
         pj_ditolak_at: string | null;
+        atasan_status?: AtasanStatus | null;
+        atasan_signature?: string | null;
+        atasan_tolak_alasan?: string | null;
+        atasan_disetujui_at?: string | null;
+        atasan_ditolak_at?: string | null;
     };
     is_pj: boolean;
+    is_atasan?: boolean;
     terkirim?: boolean;
+};
+
+const ATASAN_STATUS: Record<
+    AtasanStatus,
+    {
+        label: string;
+        variant: 'warning' | 'success' | 'danger';
+        icon: typeof Clock;
+    }
+> = {
+    menunggu: {
+        label: 'Menunggu approval atasan',
+        variant: 'warning',
+        icon: Clock,
+    },
+    disetujui: {
+        label: 'Disetujui atasan',
+        variant: 'success',
+        icon: CheckCircle2,
+    },
+    ditolak: {
+        label: 'Ditolak atasan',
+        variant: 'danger',
+        icon: OctagonX,
+    },
 };
 
 const STATUS: Record<
@@ -59,13 +91,16 @@ const fmt = (d: string) =>
 export default function ObservasiKeselamatanShow({
     record,
     is_pj,
+    is_atasan = false,
     terkirim = false,
 }: Props) {
     if (terkirim) {
         return <ObservasiTerkirim record={record} />;
     }
 
-    return <ObservasiDetail record={record} is_pj={is_pj} />;
+    return (
+        <ObservasiDetail record={record} is_pj={is_pj} is_atasan={is_atasan} />
+    );
 }
 
 function ObservasiTerkirim({ record }: { record: Props['record'] }) {
@@ -82,6 +117,14 @@ function ObservasiTerkirim({ record }: { record: Props['record'] }) {
                     label: 'PJ diberi tahu',
                     value: record.penanggung_jawab?.name ?? '—',
                 },
+                ...(record.atasan
+                    ? [
+                          {
+                              label: 'Approval atasan',
+                              value: record.atasan.name,
+                          },
+                      ]
+                    : []),
             ]}
             detailHref={`/sap/observasi-keselamatan/${record.id}`}
             detailLabel="Lihat observasi"
@@ -89,10 +132,18 @@ function ObservasiTerkirim({ record }: { record: Props['record'] }) {
     );
 }
 
-function ObservasiDetail({ record, is_pj }: Pick<Props, 'record' | 'is_pj'>) {
+function ObservasiDetail({
+    record,
+    is_pj,
+    is_atasan,
+}: Pick<Props, 'record' | 'is_pj' | 'is_atasan'>) {
     const base = `/sap/observasi-keselamatan/${record.id}`;
     const status = STATUS[record.status] ?? STATUS.menunggu_konfirmasi;
     const StatusIcon = status.icon;
+    const atasanStatus = record.atasan_status
+        ? ATASAN_STATUS[record.atasan_status]
+        : null;
+    const AtasanIcon = atasanStatus?.icon;
     const decidedAt = record.pj_dikonfirmasi_at ?? record.pj_ditolak_at;
 
     return (
@@ -134,7 +185,31 @@ function ObservasiDetail({ record, is_pj }: Pick<Props, 'record' | 'is_pj'>) {
                             {fmt(decidedAt)}
                         </span>
                     )}
+                    {atasanStatus && AtasanIcon && (
+                        <Badge variant={atasanStatus.variant}>
+                            <AtasanIcon />
+                            {atasanStatus.label}
+                        </Badge>
+                    )}
                 </div>
+
+                {record.atasan_status === 'ditolak' &&
+                    record.atasan_tolak_alasan && (
+                        <div
+                            role="note"
+                            className="rounded-lg bg-destructive-soft px-4 py-3"
+                        >
+                            <p className="text-sm font-bold text-destructive">
+                                Alasan penolakan atasan
+                                {record.atasan
+                                    ? ` (${record.atasan.name})`
+                                    : ''}
+                            </p>
+                            <p className="mt-1 text-sm">
+                                {record.atasan_tolak_alasan}
+                            </p>
+                        </div>
+                    )}
 
                 {record.status === 'ditolak' && record.pj_tolak_alasan && (
                     <div
@@ -168,6 +243,38 @@ function ObservasiDetail({ record, is_pj }: Pick<Props, 'record' | 'is_pj'>) {
                             />
                         </div>
                     </>
+                )}
+
+                {record.atasan_signature && (
+                    <>
+                        <SectionLabel>Tanda tangan atasan pekerja</SectionLabel>
+                        <div className="flex flex-col gap-2 rounded-lg bg-card p-4">
+                            {record.atasan && (
+                                <p className="text-xs font-semibold text-muted-foreground">
+                                    {record.atasan.name}
+                                    {record.atasan_disetujui_at
+                                        ? ` · ${fmt(record.atasan_disetujui_at)}`
+                                        : ''}
+                                </p>
+                            )}
+                            <img
+                                src={record.atasan_signature}
+                                alt="Tanda tangan atasan pekerja"
+                                className="max-h-40 w-full max-w-xs rounded-md bg-white object-contain"
+                            />
+                        </div>
+                    </>
+                )}
+
+                {record.atasan_status === 'menunggu' && is_atasan && (
+                    <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] -mx-4 bg-gradient-to-t from-background via-background to-background/0 px-4 pt-6 pb-2 lg:bottom-0 lg:mx-0 lg:px-0">
+                        <ApprovalBar
+                            rejectUrl={`${base}/tolak-atasan`}
+                            approveHref={`${base}/approval-atasan`}
+                            approveLabel="Approval atasan"
+                            subject="observasi ini"
+                        />
+                    </div>
                 )}
 
                 {record.status === 'menunggu_konfirmasi' && (

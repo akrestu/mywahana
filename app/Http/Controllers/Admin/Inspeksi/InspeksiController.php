@@ -23,7 +23,7 @@ abstract class InspeksiController extends SiteRecordController
     public function index(Request $request)
     {
         $site = $this->adminSite($request);
-        $query = $this->model()::with(['user', 'reInspektor'])->latest('created_at');
+        $query = $this->model()::with(['user', 'reInspektor', 'pic'])->latest('created_at');
         $this->applyFilters($query, $request);
 
         $summaryQuery = $this->model()::query()->when($site, fn ($q) => $q->atSite($site));
@@ -33,6 +33,8 @@ abstract class InspeksiController extends SiteRecordController
             'filters' => $request->only('site', 'status', 'search', 'periode', 'date_from', 'date_to'),
             'summary' => [
                 'total' => (clone $summaryQuery)->count(),
+                'menunggu_approval_pic' => (clone $summaryQuery)->where('status', 'menunggu_approval_pic')->count(),
+                'revisi' => (clone $summaryQuery)->where('status', 'revisi')->count(),
                 'menunggu_re_inspeksi' => (clone $summaryQuery)->where('status', 'menunggu_re_inspeksi')->count(),
                 'selesai' => (clone $summaryQuery)->where('status', 'selesai')->count(),
                 'ditolak' => (clone $summaryQuery)->where('status', 'ditolak')->count(),
@@ -46,7 +48,7 @@ abstract class InspeksiController extends SiteRecordController
     {
         $this->prepareLargeExport();
 
-        $query = $this->model()::with(['user', 'reInspektor', 'peserta'])->oldest('created_at');
+        $query = $this->model()::with(['user', 'reInspektor', 'pic', 'peserta'])->oldest('created_at');
         $this->applyFilters($query, $request);
         $export = $this->exportClass();
 

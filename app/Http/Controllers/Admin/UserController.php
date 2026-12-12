@@ -6,6 +6,7 @@ use App\Exports\UsersExport;
 use App\Exports\UsersImportTemplate;
 use App\Http\Controllers\Controller;
 use App\Imports\UsersImport;
+use App\Models\AreaPic;
 use App\Models\Role;
 use App\Models\Site;
 use App\Models\User;
@@ -74,7 +75,7 @@ class UserController extends Controller
             $query->where('participation_level', $request->participation_level);
         }
 
-        $users = $query->with(['sites:id,value', 'roles:id,name'])->paginate(20)->withQueryString();
+        $users = $query->with(['sites:id,value', 'roles:id,name', 'areaPics:id,user_id,site,area'])->paginate(20)->withQueryString();
         // Last activity comes from the database session store (one query per page).
         $lastActive = DB::table('sessions')
             ->whereIn('user_id', $users->pluck('id'))
@@ -85,6 +86,7 @@ class UserController extends Controller
             'roles' => $u->roles->pluck('name')->values(),
             'role_ids' => $u->roles->pluck('id')->values(),
             'site_ids' => $u->sites->pluck('value')->all(),
+            'pic_areas' => $u->areaPics->map(fn (AreaPic $p) => "{$p->site}:{$p->area}")->values()->all(),
             'last_active_at' => isset($lastActive[$u->id])
                 ? Carbon::createFromTimestamp($lastActive[$u->id])->toIso8601String()
                 : null,
@@ -101,6 +103,7 @@ class UserController extends Controller
                 ->when(! $request->user()->isSuperAdmin(), fn ($q) => $q->where('name', '!=', config('admin-features.super_admin_role')))
                 ->orderByDesc('is_locked')->orderBy('name')->get(['id', 'name', 'description', 'is_locked']),
             'level_counts' => $levelCounts,
+            'pic_area_options' => AreaPic::AREAS,
         ]);
     }
 
@@ -120,6 +123,8 @@ class UserController extends Controller
             'role_ids' => ['nullable', 'array'],
             'role_ids.*' => ['integer', Rule::exists('roles', 'id')],
             'participation_level' => ['required', 'in:nonstaff,staff,srstaff'],
+            'pic_areas' => ['nullable', 'array'],
+            'pic_areas.*' => ['string', 'regex:/^[^:]+:(kantor|tambang|workshop|mess)$/'],
         ]);
 
         $adminSite = $request->user()->site;
@@ -142,6 +147,7 @@ class UserController extends Controller
 
         $this->syncUserSites($user, $adminSite ? [] : $request->input('site_ids', []));
         $user->syncRoles($roles);
+        $this->syncPicAreas($request, $user);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Pengguna berhasil ditambahkan.']);
 
@@ -166,6 +172,8 @@ class UserController extends Controller
             'role_ids' => ['nullable', 'array'],
             'role_ids.*' => ['integer', Rule::exists('roles', 'id')],
             'participation_level' => ['required', 'in:nonstaff,staff,srstaff'],
+            'pic_areas' => ['nullable', 'array'],
+            'pic_areas.*' => ['string', 'regex:/^[^:]+:(kantor|tambang|workshop|mess)$/'],
         ]);
 
         $data = [
@@ -211,6 +219,7 @@ class UserController extends Controller
 
         $user->update($data);
         $this->syncUserSites($user, $siteIds);
+        $this->syncPicAreas($request, $user->fresh());
 
         if (! $adminSite) {
             $user->syncRoles($roles);
@@ -237,6 +246,33 @@ class UserController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Pengguna berhasil dihapus.']);
 
         return back();
+    }
+
+    /**
+     * PIC area hanya untuk staff/sr.staff (halaman approval ada di grup SAP)
+     * dan hanya di site yang ditugaskan ke user. Admin site hanya mengubah
+     * PIC area di site-nya sendiri.
+     */
+    private function syncPicAreas(Request $request, User $user): void
+    {
+        $adminSite = $request->user()->site;
+        $userSites = $user->assignedSiteValues();
+        $eligible = in_array($user->participation_level, ['staff', 'srstaff'], true);
+
+        $wanted = collect($eligible ? $request->input('pic_areas', []) : [])
+            ->map(fn (string $v) => explode(':', $v, 2))
+            ->filter(fn (array $pair) => in_array($pair[0], $userSites, true)
+                && array_key_exists($pair[1], AreaPic::AREAS)
+                && (! $adminSite || $pair[0] === $adminSite))
+            ->unique(fn (array $pair) => implode(':', $pair));
+
+        $user->areaPics()
+            ->when($adminSite, fn ($q) => $q->where('site', $adminSite))
+            ->get()
+            ->reject(fn (AreaPic $p) => $wanted->contains([$p->site, $p->area]))
+            ->each->delete();
+
+        $wanted->each(fn (array $pair) => $user->areaPics()->firstOrCreate(['site' => $pair[0], 'area' => $pair[1]]));
     }
 
     private function syncUserSites(User $user, array $siteIds): void

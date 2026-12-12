@@ -48,7 +48,12 @@ type InspeksiRecord = {
     departemen: string;
     persentase: number | null;
     risk_level: 'L' | 'M' | 'H' | 'VH' | null;
-    status: 'menunggu_re_inspeksi' | 'selesai' | 'ditolak';
+    status:
+        | 'menunggu_approval_pic'
+        | 'revisi'
+        | 'menunggu_re_inspeksi'
+        | 'selesai'
+        | 'ditolak';
     user: { name: string; nik?: string | null; site?: string | null };
     re_inspektor: { name: string } | null;
 };
@@ -63,6 +68,8 @@ type Paginated = {
 };
 type Summary = {
     total: number;
+    menunggu_approval_pic?: number;
+    revisi?: number;
     menunggu_re_inspeksi: number;
     selesai: number;
     ditolak: number;
@@ -104,6 +111,8 @@ const STATUS: Record<
     { label: string; variant: 'ink' | 'warning' | 'danger' }
 > = {
     selesai: { label: 'Selesai', variant: 'ink' },
+    menunggu_approval_pic: { label: 'Approval PIC', variant: 'warning' },
+    revisi: { label: 'Revisi', variant: 'warning' },
     menunggu_re_inspeksi: { label: 'Menunggu', variant: 'warning' },
     ditolak: { label: 'Ditolak', variant: 'danger' },
 };
@@ -302,6 +311,13 @@ export function InspeksiMonitor({
                         <SelectContent>
                             <SelectItem value="all">
                                 Status: semua · {summary.total}
+                            </SelectItem>
+                            <SelectItem value="menunggu_approval_pic">
+                                Menunggu approval PIC ·{' '}
+                                {summary.menunggu_approval_pic ?? 0}
+                            </SelectItem>
+                            <SelectItem value="revisi">
+                                Revisi · {summary.revisi ?? 0}
                             </SelectItem>
                             <SelectItem value="menunggu_re_inspeksi">
                                 Menunggu re-inspeksi ·{' '}

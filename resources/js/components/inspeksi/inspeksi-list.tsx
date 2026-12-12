@@ -2,6 +2,7 @@ import { Head, Link } from '@inertiajs/react';
 import { ChevronRight, ClipboardList, Plus } from 'lucide-react';
 import { useState } from 'react';
 import type { InspeksiConfig } from '@/components/inspeksi/checklists';
+import type { InspeksiStatus } from '@/components/inspeksi/inspeksi-detail';
 import { EmptyState } from '@/components/patterns/empty-state';
 import {
     ModuleHeader,
@@ -20,8 +21,9 @@ type Rec = {
     departemen?: string | null;
     persentase: number | null;
     risk_level: 'L' | 'M' | 'H' | 'VH' | null;
-    status: 'menunggu_re_inspeksi' | 'selesai' | 'ditolak';
+    status: InspeksiStatus;
     re_inspektor?: UserInfo | null;
+    pic?: UserInfo | null;
     user?: UserInfo | null;
 };
 export type InspeksiPage = {
@@ -30,7 +32,20 @@ export type InspeksiPage = {
     prev_page_url: string | null;
 };
 
-const STATUS = {
+export const INSPEKSI_STATUS: Record<
+    InspeksiStatus,
+    { label: string; cls: string; bar: string }
+> = {
+    menunggu_approval_pic: {
+        label: 'Menunggu approval PIC',
+        cls: 'bg-warning-soft text-warning',
+        bar: 'bg-warning',
+    },
+    revisi: {
+        label: 'Perlu revisi',
+        cls: 'bg-warning-soft text-warning',
+        bar: 'bg-warning',
+    },
     selesai: {
         label: 'Selesai',
         cls: 'bg-success-soft text-success',
@@ -99,8 +114,8 @@ function RecordList({
                     <ul className="overflow-hidden rounded-lg bg-card">
                         {items.map((rec) => {
                             const status =
-                                STATUS[rec.status] ??
-                                STATUS.menunggu_re_inspeksi;
+                                INSPEKSI_STATUS[rec.status] ??
+                                INSPEKSI_STATUS.menunggu_re_inspeksi;
                             const level = rec.risk_level
                                 ? LEVEL[rec.risk_level]
                                 : null;
@@ -112,9 +127,12 @@ function RecordList({
                                 ? rec.user
                                     ? `oleh ${rec.user.name}`
                                     : null
-                                : rec.re_inspektor
-                                  ? `RI ${rec.re_inspektor.name}`
-                                  : null;
+                                : rec.status === 'menunggu_approval_pic' &&
+                                    rec.pic
+                                  ? `PIC ${rec.pic.name}`
+                                  : rec.re_inspektor
+                                    ? `RI ${rec.re_inspektor.name}`
+                                    : null;
 
                             return (
                                 <li
@@ -183,20 +201,31 @@ function RecordList({
     );
 }
 
-/** List page for one inspection type: my inspections, pending re-inspections, re-inspection history. */
+/** List page for one inspection type: my inspections, PIC approvals, pending re-inspections, history. */
 export function InspeksiList({
     config,
     myRecords,
+    pendingApproval,
     pendingReInspeksi,
     selesaiAsRI,
 }: {
     config: InspeksiConfig;
     myRecords: InspeksiPage;
+    pendingApproval?: InspeksiPage;
     pendingReInspeksi: InspeksiPage;
     selesaiAsRI: InspeksiPage;
 }) {
-    const [tab, setTab] = useState<'my' | 'pending' | 'done'>(
-        pendingReInspeksi.data.length > 0 ? 'pending' : 'my',
+    const approval = pendingApproval ?? {
+        data: [],
+        next_page_url: null,
+        prev_page_url: null,
+    };
+    const [tab, setTab] = useState<'my' | 'approval' | 'pending' | 'done'>(
+        approval.data.length > 0
+            ? 'approval'
+            : pendingReInspeksi.data.length > 0
+              ? 'pending'
+              : 'my',
     );
 
     return (
@@ -227,6 +256,11 @@ export function InspeksiList({
                     tabs={[
                         { key: 'my', label: 'Inspeksi saya' },
                         {
+                            key: 'approval',
+                            label: 'Approval PIC',
+                            count: approval.data.length,
+                        },
+                        {
                             key: 'pending',
                             label: 'Re-inspeksi',
                             count: pendingReInspeksi.data.length,
@@ -237,6 +271,9 @@ export function InspeksiList({
 
                 {tab === 'my' && (
                     <RecordList config={config} page={myRecords} />
+                )}
+                {tab === 'approval' && (
+                    <RecordList config={config} page={approval} asRi />
                 )}
                 {tab === 'pending' && (
                     <RecordList config={config} page={pendingReInspeksi} asRi />

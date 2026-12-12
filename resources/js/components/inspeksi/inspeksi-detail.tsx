@@ -5,6 +5,7 @@ import {
     Download,
     ImageIcon,
     OctagonX,
+    PencilLine,
 } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
@@ -34,12 +35,19 @@ type TindakanRow = {
     remark: string;
 };
 type RiskLevel = 'L' | 'M' | 'H' | 'VH';
-type Status = 'menunggu_re_inspeksi' | 'selesai' | 'ditolak';
+export type InspeksiStatus =
+    | 'menunggu_approval_pic'
+    | 'revisi'
+    | 'menunggu_re_inspeksi'
+    | 'selesai'
+    | 'ditolak';
+type Status = InspeksiStatus;
 
 export type InspeksiRecord = {
     id: number;
     user: UserInfo;
     re_inspektor: UserInfo | null;
+    pic?: UserInfo | null;
     peserta?: UserInfo[];
     tanggal: string;
     project_site: string;
@@ -52,8 +60,12 @@ export type InspeksiRecord = {
     foto_items?: Record<string, string> | null;
     ttd_inspektor?: string | null;
     ttd_re_inspektor?: string | null;
+    ttd_pic?: string | null;
     tolak_alasan?: string | null;
+    revisi_catatan?: string | null;
     created_at?: string;
+    revisi_at?: string | null;
+    pic_approved_at?: string | null;
     re_inspeksi_at?: string | null;
     [key: string]: unknown;
 };
@@ -99,6 +111,12 @@ const STATUS: Record<
         icon: typeof Clock;
     }
 > = {
+    menunggu_approval_pic: {
+        label: 'Menunggu approval PIC',
+        variant: 'warning',
+        icon: Clock,
+    },
+    revisi: { label: 'Perlu revisi', variant: 'warning', icon: PencilLine },
     menunggu_re_inspeksi: {
         label: 'Menunggu re-inspeksi',
         variant: 'warning',
@@ -165,6 +183,7 @@ function InfoList({
     const rows = [
         { label: 'Inspektor', value: record.user.name },
         { label: 'Project / site', value: record.project_site },
+        ...(record.pic ? [{ label: 'PIC area', value: record.pic.name }] : []),
         ...config.fields.map((f) => ({
             label: f.label,
             value: (record[f.key] as string | null) ?? '—',
@@ -226,7 +245,11 @@ function InspeksiTerkirim({
                             : `${record.persentase}%${level ? ` · ${level.label}` : ''}`,
                 },
                 {
-                    label: 'Re-inspektor diberi tahu',
+                    label: 'Menunggu approval PIC',
+                    value: record.pic?.name ?? '—',
+                },
+                {
+                    label: 'Re-inspektor',
                     value: record.re_inspektor?.name ?? '—',
                 },
             ]}
@@ -241,11 +264,15 @@ export function InspeksiDetail({
     config,
     record,
     isRi,
+    isPic = false,
+    isOwner = false,
     terkirim = false,
 }: {
     config: InspeksiConfig;
     record: InspeksiRecord;
     isRi: boolean;
+    isPic?: boolean;
+    isOwner?: boolean;
     terkirim?: boolean;
 }) {
     if (terkirim) {
@@ -256,35 +283,77 @@ export function InspeksiDetail({
     const status = record.status ? STATUS[record.status] : null;
     const StatusIcon = status?.icon;
     const waiting = record.status === 'menunggu_re_inspeksi';
+    const waitingPic = record.status === 'menunggu_approval_pic';
+    // Forms created before PIC approval existed have no PIC step.
+    const picApproved = !!record.pic_approved_at;
+    const rejectedByPic =
+        record.status === 'ditolak' && !!record.pic && !picApproved;
 
     const timeline: {
         label: string;
         date: string | null;
         done: boolean;
         bad?: boolean;
+        note?: string | null;
     }[] = [
         {
             label: `Dibuat oleh ${record.user.name}`,
             date: record.created_at ?? record.tanggal,
             done: true,
         },
-        record.status === 'ditolak'
-            ? {
-                  label: `Ditolak${record.re_inspektor ? ` oleh ${record.re_inspektor.name}` : ''}`,
-                  date: record.re_inspeksi_at ?? null,
-                  done: true,
-                  bad: true,
-              }
-            : {
-                  label: record.re_inspektor
-                      ? `Re-inspeksi oleh ${record.re_inspektor.name}`
-                      : 'Tanpa re-inspektor',
-                  date:
-                      record.status === 'selesai'
-                          ? (record.re_inspeksi_at ?? null)
-                          : null,
-                  done: record.status === 'selesai' || !record.re_inspektor,
-              },
+        ...(record.revisi_at
+            ? [
+                  {
+                      label: `Diminta revisi${record.pic ? ` oleh ${record.pic.name}` : ''}`,
+                      date: record.revisi_at,
+                      done: true,
+                      note: record.revisi_catatan,
+                  },
+              ]
+            : []),
+        ...(record.pic
+            ? [
+                  rejectedByPic
+                      ? {
+                            label: `Ditolak oleh PIC ${record.pic.name}`,
+                            date: null,
+                            done: true,
+                            bad: true,
+                        }
+                      : {
+                            label:
+                                record.status === 'revisi'
+                                    ? `Menunggu revisi dari ${record.user.name}`
+                                    : `Approval PIC ${record.pic.name}`,
+                            date: record.pic_approved_at ?? null,
+                            done: picApproved,
+                        },
+              ]
+            : []),
+        ...(rejectedByPic
+            ? []
+            : [
+                  record.status === 'ditolak'
+                      ? {
+                            label: `Ditolak${record.re_inspektor ? ` oleh ${record.re_inspektor.name}` : ''}`,
+                            date: record.re_inspeksi_at ?? null,
+                            done: true,
+                            bad: true,
+                        }
+                      : {
+                            label: record.re_inspektor
+                                ? `Re-inspeksi oleh ${record.re_inspektor.name}`
+                                : 'Tanpa re-inspektor',
+                            date:
+                                record.status === 'selesai'
+                                    ? (record.re_inspeksi_at ?? null)
+                                    : null,
+                            done:
+                                record.status === 'selesai' ||
+                                (!record.re_inspektor &&
+                                    (picApproved || !record.pic)),
+                        },
+              ]),
     ];
 
     return (
@@ -316,6 +385,18 @@ export function InspeksiDetail({
                 )}
 
                 <ScoreCard record={record} />
+
+                {record.status === 'revisi' && record.revisi_catatan && (
+                    <div
+                        role="note"
+                        className="rounded-lg bg-warning-soft px-4 py-3"
+                    >
+                        <p className="text-sm font-bold text-warning">
+                            Catatan revisi dari PIC
+                        </p>
+                        <p className="mt-1 text-sm">{record.revisi_catatan}</p>
+                    </div>
+                )}
 
                 {record.status === 'ditolak' && record.tolak_alasan && (
                     <div
@@ -373,6 +454,11 @@ export function InspeksiDetail({
                                                 timeStyle: 'short',
                                             },
                                         )}
+                                    </span>
+                                )}
+                                {t.note && (
+                                    <span className="block text-xs text-muted-foreground">
+                                        “{t.note}”
                                     </span>
                                 )}
                                 {!t.done && (
@@ -480,6 +566,15 @@ export function InspeksiDetail({
                             src: record.ttd_inspektor,
                             empty: 'Belum ada tanda tangan',
                         },
+                        ...(record.pic
+                            ? [
+                                  {
+                                      who: `PIC area · ${record.pic.name}`,
+                                      src: record.ttd_pic,
+                                      empty: 'Belum disetujui',
+                                  },
+                              ]
+                            : []),
                         ...(record.re_inspektor
                             ? [
                                   {
@@ -508,6 +603,33 @@ export function InspeksiDetail({
                         </div>
                     ))}
                 </div>
+
+                {waitingPic && record.pic && (
+                    <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] -mx-4 flex flex-col gap-2 bg-gradient-to-t from-background via-background to-background/0 px-4 pt-6 pb-2 lg:bottom-0 lg:mx-0 lg:px-0">
+                        {isPic ? (
+                            <ApprovalBar
+                                rejectUrl={`${base}/${record.id}/tolak-pic`}
+                                approveHref={`${base}/${record.id}/approval`}
+                                approveLabel="Approval PIC"
+                                subject={config.title}
+                            />
+                        ) : (
+                            <p className="rounded-full bg-warning-soft px-4 py-3 text-center text-sm font-semibold text-warning">
+                                Menunggu approval PIC {record.pic.name}
+                            </p>
+                        )}
+                    </div>
+                )}
+
+                {record.status === 'revisi' && isOwner && (
+                    <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] -mx-4 flex flex-col gap-2 bg-gradient-to-t from-background via-background to-background/0 px-4 pt-6 pb-2 lg:bottom-0 lg:mx-0 lg:px-0">
+                        <Button asChild size="lg">
+                            <Link href={`${base}/${record.id}/edit`}>
+                                <PencilLine /> Revisi form
+                            </Link>
+                        </Button>
+                    </div>
+                )}
 
                 {waiting && record.re_inspektor && (
                     <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] -mx-4 flex flex-col gap-2 bg-gradient-to-t from-background via-background to-background/0 px-4 pt-6 pb-2 lg:bottom-0 lg:mx-0 lg:px-0">
@@ -618,6 +740,121 @@ export function InspeksiReInspeksi({
                 onOpenChange={setRejectOpen}
                 url={`${base}/${record.id}/tolak`}
                 subject={config.title}
+            />
+        </>
+    );
+}
+
+/** PIC area approves with a signature, asks for a revision, or rejects. */
+export function InspeksiApproval({
+    config,
+    record,
+}: {
+    config: InspeksiConfig;
+    record: InspeksiRecord;
+}) {
+    const base = `/sap/inspeksi-${config.kind}`;
+    const form = useForm({ ttd_pic: '' });
+    const [rejectOpen, setRejectOpen] = useState(false);
+    const [revisiOpen, setRevisiOpen] = useState(false);
+
+    const submit = (e: FormEvent) => {
+        e.preventDefault();
+
+        if (form.data.ttd_pic) {
+            form.post(`${base}/${record.id}/approval`);
+        }
+    };
+
+    return (
+        <>
+            <Head title={`Approval ${config.title}`} />
+            <form
+                onSubmit={submit}
+                className="flex flex-col gap-4 pt-2 lg:mx-auto lg:max-w-[640px]"
+            >
+                <ModuleHeader
+                    backHref={`${base}/${record.id}`}
+                    eyebrow={`${config.title} · ${fmtDate(record.tanggal)}`}
+                    title="Approval PIC area"
+                />
+
+                <ScoreCard record={record} />
+                <InfoList config={config} record={record} />
+
+                <Link
+                    href={`${base}/${record.id}`}
+                    className="text-[13px] font-semibold underline-offset-4 hover:underline"
+                >
+                    Lihat checklist lengkap →
+                </Link>
+
+                <p className="rounded-md bg-muted px-4 py-3 text-xs leading-relaxed text-muted-foreground">
+                    Setujui bila isi inspeksi sudah sesuai. Minta revisi bila
+                    ada yang perlu diperbaiki: form kembali ke{' '}
+                    {record.user.name} untuk diperbaiki dan dikirim ulang. Tolak
+                    bila form tidak dapat diterima.
+                    {record.re_inspektor
+                        ? ` Setelah disetujui, form diteruskan ke ${record.re_inspektor.name} untuk re-inspeksi.`
+                        : ''}
+                </p>
+
+                <div className="flex flex-col gap-1.5">
+                    <span className="text-[13px] font-semibold">
+                        Tanda tangan PIC area{' '}
+                        <span className="text-destructive">*</span>
+                    </span>
+                    <SignaturePad
+                        onDataUrl={(d) => form.setData('ttd_pic', d ?? '')}
+                    />
+                    <InputError message={form.errors.ttd_pic} />
+                </div>
+
+                <div className="sticky bottom-0 -mx-4 flex flex-col gap-2 bg-gradient-to-t from-background via-background to-background/0 px-4 pt-6 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:mx-0 lg:px-0">
+                    <div className="flex gap-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="lg"
+                            className="flex-1 text-destructive hover:text-destructive"
+                            onClick={() => setRejectOpen(true)}
+                        >
+                            Tolak
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="lg"
+                            className="flex-1"
+                            onClick={() => setRevisiOpen(true)}
+                        >
+                            Minta revisi
+                        </Button>
+                    </div>
+                    <Button
+                        type="submit"
+                        size="lg"
+                        disabled={!form.data.ttd_pic}
+                        loading={form.processing}
+                    >
+                        Setujui
+                    </Button>
+                </div>
+            </form>
+            <RejectDialog
+                open={rejectOpen}
+                onOpenChange={setRejectOpen}
+                url={`${base}/${record.id}/tolak-pic`}
+                subject={config.title}
+            />
+            <RejectDialog
+                open={revisiOpen}
+                onOpenChange={setRevisiOpen}
+                url={`${base}/${record.id}/revisi`}
+                title="Minta revisi?"
+                reasonLabel="Apa yang perlu diperbaiki"
+                confirmLabel="Kirim permintaan revisi"
+                destructive={false}
             />
         </>
     );

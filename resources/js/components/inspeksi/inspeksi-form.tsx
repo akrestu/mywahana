@@ -1,5 +1,6 @@
 import { Head, router } from '@inertiajs/react';
 import {
+    AlertTriangle,
     Camera,
     Check,
     ChevronsUpDown,
@@ -71,6 +72,27 @@ export type StaffUser = {
     sites: string[];
 };
 export type SiteOption = { value: string; label: string };
+/** PIC area for this inspection type, with the sites they cover. */
+export type PicUser = {
+    id: number;
+    name: string;
+    jabatan?: string | null;
+    sites: string[];
+};
+/** Existing record when the inspector revises a form returned by the PIC. */
+export type InspeksiEditRecord = {
+    id: number;
+    tanggal: string;
+    project_site: string;
+    re_inspektor_id: number | null;
+    pic_id: number | null;
+    pic?: { id: number; name: string } | null;
+    peserta_ids: number[];
+    tindakan_perbaikan?: TindakanRow[] | null;
+    foto_items?: Record<string, string> | null;
+    revisi_catatan?: string | null;
+    [key: string]: unknown;
+};
 export type InspeksiUser = {
     name: string;
     departemen?: string | null;
@@ -119,24 +141,30 @@ function calcScore(keys: string[], scores: Record<string, string>) {
 }
 
 /**
- * Shared three-step inspection form (info → checklist → summary & sign).
- * Each inspection type only supplies its checklist and identity fields;
- * the payload matches what the four controllers already validate.
+ * Shared three-step inspection form (info → checklist → summary, sign & PIC).
+ * Each inspection type only supplies its checklist and identity fields.
+ * With `record` it becomes the revision form for a form returned by the PIC.
  */
 export function InspeksiForm({
     config,
     user,
     staffUsers,
+    picUsers,
+    ownPicSites = [],
     sites,
+    record,
 }: {
     config: InspeksiConfig;
     user: InspeksiUser;
     staffUsers: StaffUser[];
+    picUsers: PicUser[];
+    ownPicSites?: string[];
     sites: SiteOption[];
+    record?: InspeksiEditRecord;
 }) {
     const { title, formCode, categories, fields } = config;
     const postUrl = `/sap/inspeksi-${config.kind}`;
-    const backHref = postUrl;
+    const backHref = record ? `${postUrl}/${record.id}` : postUrl;
     const today = new Date().toLocaleDateString('en-CA', {
         timeZone: 'Asia/Jakarta',
     });
@@ -146,21 +174,46 @@ export function InspeksiForm({
     );
 
     const [step, setStep] = useState(1);
-    const [tanggal, setTanggal] = useState(today);
+    const [tanggal, setTanggal] = useState(
+        record ? record.tanggal.slice(0, 10) : today,
+    );
     const [projectSite, setProjectSite] = useState(
-        sites.find((s) => s.value === user.site)?.label ?? '',
+        record?.project_site ??
+            sites.find((s) => s.value === user.site)?.label ??
+            '',
     );
     const [info, setInfo] = useState<Record<string, string>>({
-        departemen: user.departemen ?? '',
-        lokasi: '',
+        departemen: record
+            ? String(record.departemen ?? '')
+            : (user.departemen ?? ''),
+        lokasi: record ? String(record.lokasi ?? '') : '',
     });
-    const [reInspektorId, setReInspektorId] = useState('');
-    const [pesertaIds, setPesertaIds] = useState<number[]>([]);
+    const [reInspektorId, setReInspektorId] = useState(
+        record?.re_inspektor_id ? String(record.re_inspektor_id) : '',
+    );
+    const [picId, setPicId] = useState(
+        record?.pic_id ? String(record.pic_id) : '',
+    );
+    const [pesertaIds, setPesertaIds] = useState<number[]>(
+        record?.peserta_ids ?? [],
+    );
     const [scores, setScores] = useState<Record<string, string>>(() =>
-        Object.fromEntries(scoreKeys.map((k) => [k, ''])),
+        Object.fromEntries(
+            scoreKeys.map((k) => [
+                k,
+                record?.[k] != null ? String(record[k]) : '',
+            ]),
+        ),
     );
     const [fotos, setFotos] = useState<Record<string, File>>({});
-    const [tindakan, setTindakan] = useState<TindakanRow[]>([]);
+    // Photos already stored on a revised record; removed ones go to foto_hapus.
+    const [existingFotos, setExistingFotos] = useState<Record<string, string>>(
+        record?.foto_items ?? {},
+    );
+    const [fotoHapus, setFotoHapus] = useState<string[]>([]);
+    const [tindakan, setTindakan] = useState<TindakanRow[]>(
+        record?.tindakan_perbaikan ?? [],
+    );
     const [ttd, setTtd] = useState('');
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [processing, setProcessing] = useState(false);
@@ -183,6 +236,9 @@ export function InspeksiForm({
         label: u.name,
         sub: u.jabatan,
     }));
+    const pics = picUsers.filter(
+        (u) => siteValue && u.sites.includes(siteValue),
+    );
     const score = calcScore(scoreKeys, scores);
     const level = LEVEL[score.level];
 
@@ -190,7 +246,8 @@ export function InspeksiForm({
         !!tanggal &&
         !!projectSite &&
         fields.every((f) => !f.required || info[f.key]?.trim());
-    const canNext = step === 1 ? step1OK : step === 2 ? true : step1OK && !!ttd;
+    const canNext =
+        step === 1 ? step1OK : step === 2 ? true : step1OK && !!ttd && !!picId;
     const missing = [
         ...(step !== 2 && !tanggal ? ['Tanggal'] : []),
         ...(step !== 2 && !projectSite ? ['Site'] : []),
@@ -200,6 +257,7 @@ export function InspeksiForm({
                   .map((f) => f.label)
             : []),
         ...(step === 3 && !ttd ? ['Tanda tangan'] : []),
+        ...(step === 3 && !picId ? ['PIC area'] : []),
     ];
 
     const addFoto = async (file: File) => {
@@ -231,6 +289,13 @@ export function InspeksiForm({
         }
 
         const fd = new FormData();
+
+        if (record) {
+            fd.append('_method', 'put');
+            fotoHapus.forEach((k) => fd.append('foto_hapus[]', k));
+        }
+
+        fd.append('pic_id', picId);
         fd.append('re_inspektor_id', reInspektorId);
         pesertaIds.forEach((id) => fd.append('peserta_ids[]', String(id)));
         fd.append('tanggal', tanggal);
@@ -246,7 +311,7 @@ export function InspeksiForm({
         Object.entries(fotos).forEach(([k, f]) => fd.append(`foto[${k}]`, f));
 
         setUploadProgress(0);
-        router.post(postUrl, fd, {
+        router.post(record ? `${postUrl}/${record.id}` : postUrl, fd, {
             onStart: () => setProcessing(true),
             onProgress: (ev) => setUploadProgress(ev?.percentage ?? null),
             onError: (errs) => {
@@ -260,15 +325,17 @@ export function InspeksiForm({
                 ];
                 const keys = Object.keys(errs);
                 setStep(
-                    keys.some((k) => infoKeys.includes(k))
-                        ? 1
-                        : keys.some(
-                                (k) =>
-                                    scoreKeys.includes(k) ||
-                                    k.startsWith('foto'),
-                            )
-                          ? 2
-                          : 3,
+                    keys.includes('pic_id')
+                        ? 3
+                        : keys.some((k) => infoKeys.includes(k))
+                          ? 1
+                          : keys.some(
+                                  (k) =>
+                                      scoreKeys.includes(k) ||
+                                      k.startsWith('foto'),
+                              )
+                            ? 2
+                            : 3,
                 );
                 toast.error(
                     'Inspeksi belum tersimpan. Periksa kembali isian yang ditandai.',
@@ -296,10 +363,23 @@ export function InspeksiForm({
             >
                 <ModuleHeader
                     backHref={backHref}
-                    title={title}
+                    title={record ? `Revisi ${title}` : title}
                     eyebrow={formCode}
                     step={{ current: step, total: 3 }}
                 />
+
+                {record?.revisi_catatan && (
+                    <div
+                        role="note"
+                        className="rounded-lg bg-warning-soft px-4 py-3"
+                    >
+                        <p className="text-sm font-bold text-warning">
+                            Catatan revisi
+                            {record.pic ? ` dari ${record.pic.name}` : ''}
+                        </p>
+                        <p className="mt-1 text-sm">{record.revisi_catatan}</p>
+                    </div>
+                )}
 
                 <FormStepper
                     step={step}
@@ -333,7 +413,9 @@ export function InspeksiForm({
                                 ? 'Lanjut · Checklist'
                                 : step === 2
                                   ? `Lanjut · ${score.filled}/${scoreKeys.length} dinilai`
-                                  : 'Simpan inspeksi'}
+                                  : record
+                                    ? 'Kirim revisi ke PIC'
+                                    : 'Kirim ke PIC'}
                         </Button>
                     }
                 >
@@ -365,6 +447,7 @@ export function InspeksiForm({
                                         onChange={(v) => {
                                             setProjectSite(v);
                                             setReInspektorId('');
+                                            setPicId('');
                                             setPesertaIds([]);
                                         }}
                                         placeholder="Pilih site"
@@ -481,8 +564,14 @@ export function InspeksiForm({
                                                         return (
                                                             <CommandItem
                                                                 key={u.id}
-                                                                value={String(u.id)}
-                                                                keywords={[u.name, u.jabatan ?? '']}
+                                                                value={String(
+                                                                    u.id,
+                                                                )}
+                                                                keywords={[
+                                                                    u.name,
+                                                                    u.jabatan ??
+                                                                        '',
+                                                                ]}
                                                                 className="min-h-11"
                                                                 onSelect={() =>
                                                                     setPesertaIds(
@@ -601,7 +690,9 @@ export function InspeksiForm({
                                             const val = scores[item.key];
                                             const low =
                                                 val === '1' || val === '2';
-                                            const hasFoto = !!fotos[item.key];
+                                            const hasFoto =
+                                                !!fotos[item.key] ||
+                                                !!existingFotos[item.key];
 
                                             return (
                                                 <div
@@ -855,6 +946,43 @@ export function InspeksiForm({
                                 />
                                 <InputError message={errors.ttd_inspektor} />
                             </div>
+
+                            <SectionLabel>Approval</SectionLabel>
+                            {pics.length === 0 ? (
+                                <div
+                                    role="alert"
+                                    className="flex gap-3 rounded-lg bg-destructive-soft px-4 py-3 text-sm"
+                                >
+                                    <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" />
+                                    <span>
+                                        <span className="block font-bold text-destructive">
+                                            {siteValue &&
+                                            ownPicSites.includes(siteValue)
+                                                ? 'Belum ada PIC area lain'
+                                                : 'Belum ada PIC area'}
+                                        </span>
+                                        {siteValue &&
+                                        ownPicSites.includes(siteValue)
+                                            ? `Anda adalah satu-satunya PIC ${title} di site ${projectSite}, dan form tidak bisa disetujui oleh pembuatnya sendiri. Minta admin menunjuk PIC area lain di menu Pengguna.`
+                                            : `Belum ada PIC ${title} untuk site ${projectSite || 'ini'}, jadi form belum bisa dikirim. Minta admin menunjuk PIC area di menu Pengguna.`}
+                                    </span>
+                                </div>
+                            ) : (
+                                <ComboField
+                                    id="pic"
+                                    label="Kirim untuk approval ke PIC area"
+                                    value={picId}
+                                    options={pics.map((u) => ({
+                                        value: String(u.id),
+                                        label: u.name,
+                                        sub: u.jabatan,
+                                    }))}
+                                    onChange={setPicId}
+                                    placeholder="Pilih PIC area"
+                                    searchPlaceholder="Cari nama…"
+                                />
+                            )}
+                            <InputError message={errors.pic_id} />
                         </>
                     )}
                 </FormStepper>
@@ -917,25 +1045,34 @@ export function InspeksiForm({
                             Galeri
                         </Button>
                     </div>
-                    {photoFor && fotos[photoFor] && (
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            className="mt-3 w-full text-destructive hover:text-destructive"
-                            onClick={() => {
-                                setFotos((prev) =>
-                                    Object.fromEntries(
-                                        Object.entries(prev).filter(
-                                            ([k]) => k !== photoFor,
-                                        ),
-                                    ),
-                                );
-                                setPhotoFor(null);
-                            }}
-                        >
-                            Hapus foto
-                        </Button>
-                    )}
+                    {photoFor &&
+                        (fotos[photoFor] || existingFotos[photoFor]) && (
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                className="mt-3 w-full text-destructive hover:text-destructive"
+                                onClick={() => {
+                                    const drop = <T,>(
+                                        prev: Record<string, T>,
+                                    ) =>
+                                        Object.fromEntries(
+                                            Object.entries(prev).filter(
+                                                ([k]) => k !== photoFor,
+                                            ),
+                                        );
+                                    setFotos(drop);
+
+                                    if (existingFotos[photoFor]) {
+                                        setExistingFotos(drop);
+                                        setFotoHapus((h) => [...h, photoFor]);
+                                    }
+
+                                    setPhotoFor(null);
+                                }}
+                            >
+                                Hapus foto
+                            </Button>
+                        )}
                 </SheetContent>
             </Sheet>
 

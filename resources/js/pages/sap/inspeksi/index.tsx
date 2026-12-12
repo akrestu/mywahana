@@ -10,6 +10,8 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useState } from 'react';
+import type { InspeksiStatus } from '@/components/inspeksi/inspeksi-detail';
+import { INSPEKSI_STATUS } from '@/components/inspeksi/inspeksi-list';
 import { EmptyState } from '@/components/patterns/empty-state';
 import {
     ModuleHeader,
@@ -23,7 +25,7 @@ type Rec = {
     id: number;
     jenis: Jenis;
     tanggal: string;
-    status: 'menunggu_re_inspeksi' | 'selesai' | 'ditolak';
+    status: InspeksiStatus;
     risk_level: 'L' | 'M' | 'H' | 'VH' | null;
     persentase: number | null;
     project_site: string;
@@ -67,14 +69,7 @@ const JENIS: Record<Jenis, { label: string; icon: LucideIcon; tint: string }> =
         },
     };
 
-const STATUS = {
-    selesai: { label: 'Selesai', cls: 'bg-success-soft text-success' },
-    ditolak: { label: 'Ditolak', cls: 'bg-destructive-soft text-destructive' },
-    menunggu_re_inspeksi: {
-        label: 'Menunggu re-inspeksi',
-        cls: 'bg-warning-soft text-warning',
-    },
-};
+const STATUS = INSPEKSI_STATUS;
 
 const LEVEL = {
     L: { label: 'Baik', cls: 'bg-success-soft text-success' },
@@ -268,7 +263,7 @@ export default function InspeksiIndex({
                         { key: 'my', label: 'Inspeksi saya' },
                         {
                             key: 'pending',
-                            label: 'Re-inspeksi',
+                            label: 'Perlu approval',
                             count: pending,
                         },
                         { key: 'done', label: 'Sudah dicek' },

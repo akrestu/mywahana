@@ -37,11 +37,29 @@ class InboxService
 
         foreach (self::INSPEKSI as $def) {
             $def['model']::with('user:id,name')
+                ->where('pic_id', $user->id)
+                ->where('status', 'menunggu_approval_pic')
+                ->latest()->limit(self::LIMIT)->get()
+                ->each(fn ($r) => $items->push($this->inspeksiItem($r, $def, true, 'pic')));
+
+            $def['model']::with('user:id,name')
                 ->where('re_inspektor_id', $user->id)
                 ->where('status', 'menunggu_re_inspeksi')
                 ->latest()->limit(self::LIMIT)->get()
                 ->each(fn ($r) => $items->push($this->inspeksiItem($r, $def, true)));
+
+            // Form sendiri yang dikembalikan PIC untuk direvisi.
+            $def['model']::where('user_id', $user->id)
+                ->where('status', 'revisi')
+                ->latest()->limit(self::LIMIT)->get()
+                ->each(fn ($r) => $items->push($this->inspeksiItem($r, $def, false, 'revisi')));
         }
+
+        ObservasiKeselamatan::with('user:id,name', 'pekerja:id,name')
+            ->where('atasan_id', $user->id)
+            ->where('atasan_status', 'menunggu')
+            ->latest()->limit(self::LIMIT)->get()
+            ->each(fn ($r) => $items->push($this->observasiAtasanItem($r)));
 
         ObservasiKeselamatan::with('user:id,name')
             ->where('penanggung_jawab_id', $user->id)
@@ -72,7 +90,7 @@ class InboxService
 
         foreach (self::INSPEKSI as $def) {
             $def['model']::where('user_id', $user->id)
-                ->where('status', 'menunggu_re_inspeksi')
+                ->whereIn('status', ['menunggu_approval_pic', 'menunggu_re_inspeksi'])
                 ->latest()->limit(self::LIMIT)->get()
                 ->each(fn ($r) => $items->push($this->inspeksiItem($r, $def, false)));
         }
@@ -133,7 +151,11 @@ class InboxService
 
         foreach (self::INSPEKSI as $def) {
             $count += $def['model']::where('re_inspektor_id', $user->id)->where('status', 'menunggu_re_inspeksi')->count();
+            $count += $def['model']::where('pic_id', $user->id)->where('status', 'menunggu_approval_pic')->count();
+            $count += $def['model']::where('user_id', $user->id)->where('status', 'revisi')->count();
         }
+
+        $count += ObservasiKeselamatan::where('atasan_id', $user->id)->where('atasan_status', 'menunggu')->count();
 
         $count += ObservasiKeselamatan::where('penanggung_jawab_id', $user->id)
             ->where('user_id', '!=', $user->id)->where('status', 'menunggu_konfirmasi')->count();
@@ -144,9 +166,46 @@ class InboxService
         return $count;
     }
 
-    private function inspeksiItem(Model $r, array $def, bool $actionable): array
+    /**
+     * @param  string  $step  're_inspeksi' | 'pic' (PIC menyetujui) | 'revisi' (pembuat memperbaiki)
+     */
+    private function inspeksiItem(Model $r, array $def, bool $actionable, string $step = 're_inspeksi'): array
     {
         $place = $r->lokasi ?? $r->project_site ?? null;
+
+        if ($step === 'revisi') {
+            return $this->item([
+                'key' => $def['route'].'-'.$r->id,
+                'ab' => $def['ab'],
+                'tone' => 'accent',
+                'program' => $def['label'],
+                'title' => "Revisi {$def['label']}".($place ? " · {$place}" : ''),
+                'subtitle' => $r->revisi_catatan ?: 'Diminta revisi oleh PIC area',
+                'status' => $r->status,
+                'date' => $r->revisi_at ?? $r->created_at,
+                'detail_url' => route($def['route'].'.show', $r->id),
+                'action_url' => route($def['route'].'.edit', $r->id),
+                'action_label' => 'Revisi',
+                'reject_url' => null,
+            ]);
+        }
+
+        if ($step === 'pic') {
+            return $this->item([
+                'key' => $def['route'].'-pic-'.$r->id,
+                'ab' => $def['ab'],
+                'tone' => 'neutral',
+                'program' => $def['label'],
+                'title' => $place ? "{$def['label']} · {$place}" : $def['label'],
+                'subtitle' => $this->subtitle($r, true),
+                'status' => $r->status,
+                'date' => $r->created_at,
+                'detail_url' => route($def['route'].'.show', $r->id),
+                'action_url' => route($def['route'].'.approval', $r->id),
+                'action_label' => 'Approval PIC',
+                'reject_url' => route($def['route'].'.tolak-pic', $r->id),
+            ]);
+        }
 
         return $this->item([
             'key' => $def['route'].'-'.$r->id,
@@ -179,6 +238,24 @@ class InboxService
             'action_url' => $actionable ? route('sap.observasi-keselamatan.konfirmasi', $r->id) : null,
             'action_label' => 'Konfirmasi',
             'reject_url' => $actionable ? route('sap.observasi-keselamatan.tolak', $r->id) : null,
+        ]);
+    }
+
+    private function observasiAtasanItem(ObservasiKeselamatan $r): array
+    {
+        return $this->item([
+            'key' => 'observasi-atasan-'.$r->id,
+            'ab' => 'OB',
+            'tone' => 'info',
+            'program' => 'Observasi Keselamatan',
+            'title' => 'Approval atasan · '.($r->pekerja->name ?? 'pekerja'),
+            'subtitle' => $this->subtitle($r, true, $r->jenis_pekerjaan),
+            'status' => $r->atasan_status,
+            'date' => $r->created_at,
+            'detail_url' => route('sap.observasi-keselamatan.show', $r->id),
+            'action_url' => route('sap.observasi-keselamatan.approval-atasan', $r->id),
+            'action_label' => 'Approval',
+            'reject_url' => route('sap.observasi-keselamatan.tolak-atasan', $r->id),
         ]);
     }
 

@@ -39,6 +39,7 @@ class InspeksiWorkshop extends Model
         'tindakan_perbaikan', 'foto_items',
         'ttd_inspektor', 'ttd_re_inspektor',
         'status', 're_inspeksi_at', 'tolak_alasan',
+        'pic_id', 'ttd_pic', 'pic_approved_at', 'revisi_catatan', 'revisi_at',
     ];
 
     protected $casts = [
@@ -46,6 +47,8 @@ class InspeksiWorkshop extends Model
         'tindakan_perbaikan' => 'array',
         'foto_items' => 'array',
         're_inspeksi_at' => 'datetime',
+        'pic_approved_at' => 'datetime',
+        'revisi_at' => 'datetime',
         'persentase' => 'float',
     ];
 

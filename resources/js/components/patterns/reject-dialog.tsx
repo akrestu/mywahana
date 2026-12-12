@@ -13,17 +13,28 @@ import {
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 
-/** Asks for a reason, then posts it to an existing "tolak" endpoint. */
+/**
+ * Asks for a reason, then posts it as `alasan` to a "tolak" endpoint.
+ * The texts can be overridden to reuse it for revision requests.
+ */
 export function RejectDialog({
     open,
     onOpenChange,
     url,
     subject,
+    title,
+    reasonLabel = 'Alasan penolakan',
+    confirmLabel = 'Tolak',
+    destructive = true,
 }: {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     url: string;
     subject?: string;
+    title?: string;
+    reasonLabel?: string;
+    confirmLabel?: string;
+    destructive?: boolean;
 }) {
     const { data, setData, post, processing, errors, reset } = useForm({
         alasan: '',
@@ -46,7 +57,7 @@ export function RejectDialog({
                 <form onSubmit={submit} className="flex flex-col gap-4">
                     <DialogHeader>
                         <DialogTitle>
-                            Tolak {subject ?? 'pengajuan'}?
+                            {title ?? `Tolak ${subject ?? 'pengajuan'}?`}
                         </DialogTitle>
                         <DialogDescription>
                             Pengaju akan menerima notifikasi beserta alasan
@@ -54,7 +65,7 @@ export function RejectDialog({
                         </DialogDescription>
                     </DialogHeader>
                     <div className="flex flex-col gap-2">
-                        <Label htmlFor="alasan">Alasan penolakan</Label>
+                        <Label htmlFor="alasan">{reasonLabel}</Label>
                         <Textarea
                             id="alasan"
                             value={data.alasan}
@@ -76,10 +87,10 @@ export function RejectDialog({
                         </Button>
                         <Button
                             type="submit"
-                            variant="destructive"
+                            variant={destructive ? 'destructive' : 'default'}
                             loading={processing}
                         >
-                            Tolak
+                            {confirmLabel}
                         </Button>
                     </DialogFooter>
                 </form>

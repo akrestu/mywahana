@@ -56,6 +56,7 @@ type UserRecord = {
     departemen?: string | null;
     site: string | null;
     site_ids: string[];
+    pic_areas?: string[];
     participation_level: string | null;
     is_admin: boolean;
     roles?: string[];
@@ -95,6 +96,7 @@ type Props = {
     admin_site: string | null;
     role_options?: RoleOption[];
     level_counts?: LevelCounts;
+    pic_area_options?: Record<string, string>;
 };
 
 type Level = 'nonstaff' | 'staff' | 'srstaff';
@@ -190,6 +192,7 @@ type PanelFields = {
     site_ids: string[];
     is_admin: boolean;
     role_ids: number[];
+    pic_areas: string[];
     participation_level: Level;
 };
 
@@ -228,6 +231,7 @@ function UserPanel({
     sites,
     adminSite,
     roleOptions,
+    picAreaOptions,
     onClose,
     onDelete,
 }: {
@@ -235,6 +239,7 @@ function UserPanel({
     sites: SiteOption[];
     adminSite: string | null;
     roleOptions: RoleOption[];
+    picAreaOptions: Record<string, string>;
     onClose: () => void;
     onDelete: (u: UserRecord) => void;
 }) {
@@ -252,9 +257,24 @@ function UserPanel({
         site_ids: user?.site_ids ?? [],
         is_admin: user?.is_admin ?? false,
         role_ids: user?.role_ids ?? [],
+        pic_areas: user?.pic_areas ?? [],
         participation_level: (user?.participation_level as Level) ?? 'nonstaff',
     });
     const { data, setData, errors, processing } = form;
+    // PIC area can only be set on sites the user is assigned to.
+    const userSites = sites.filter(
+        (s) =>
+            s.value === (adminSite ?? data.site) ||
+            (!adminSite && data.site_ids.includes(s.value)),
+    );
+    const canBePic = data.participation_level !== 'nonstaff';
+    const togglePic = (key: string) =>
+        setData(
+            'pic_areas',
+            data.pic_areas.includes(key)
+                ? data.pic_areas.filter((k) => k !== key)
+                : [...data.pic_areas, key],
+        );
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
@@ -270,7 +290,7 @@ function UserPanel({
     return (
         <aside
             aria-label={isEdit ? 'Edit pengguna' : 'Tambah pengguna'}
-            className="flex w-full flex-col gap-3.5 self-start rounded-lg border border-border bg-card p-5 shadow-[0_20px_48px_oklch(0.191_0_0/0.08)] lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto lg:max-w-[360px] lg:flex-[1_1_300px]"
+            className="flex w-full flex-col gap-3.5 self-start rounded-lg border border-border bg-card p-5 shadow-[0_20px_48px_oklch(0.191_0_0/0.08)] lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:max-w-[360px] lg:flex-[1_1_300px] lg:overflow-y-auto"
         >
             <div className="flex items-center justify-between">
                 <h2 className="text-[17px] font-bold">
@@ -447,6 +467,60 @@ function UserPanel({
                     </fieldset>
                 )}
 
+                <fieldset className="flex flex-col gap-2 rounded-[14px] border border-border bg-muted/40 px-3 py-2.5 text-[13px]">
+                    <legend className="sr-only">PIC area</legend>
+                    <p className="font-semibold">PIC area inspeksi</p>
+                    {!canBePic ? (
+                        <p className="text-[12px] text-muted-foreground">
+                            Hanya pengguna level Staff atau Sr. Staff yang dapat
+                            menjadi PIC area.
+                        </p>
+                    ) : userSites.length === 0 ? (
+                        <p className="text-[12px] text-muted-foreground">
+                            Pilih site pengguna terlebih dahulu.
+                        </p>
+                    ) : (
+                        userSites.map((s) => (
+                            <div key={s.value} className="flex flex-col gap-1">
+                                {userSites.length > 1 && (
+                                    <p className="text-[12px] font-semibold text-muted-foreground">
+                                        {s.label}
+                                    </p>
+                                )}
+                                <div className="grid grid-cols-2 gap-x-3">
+                                    {Object.entries(picAreaOptions).map(
+                                        ([area, label]) => {
+                                            const key = `${s.value}:${area}`;
+
+                                            return (
+                                                <label
+                                                    key={key}
+                                                    className="flex min-h-10 items-center gap-2.5"
+                                                >
+                                                    <Checkbox
+                                                        checked={data.pic_areas.includes(
+                                                            key,
+                                                        )}
+                                                        onCheckedChange={() =>
+                                                            togglePic(key)
+                                                        }
+                                                    />
+                                                    {label}
+                                                </label>
+                                            );
+                                        },
+                                    )}
+                                </div>
+                            </div>
+                        ))
+                    )}
+                    <p className="text-[12px] text-muted-foreground">
+                        PIC area menyetujui form inspeksi area tersebut di
+                        site-nya.
+                    </p>
+                    <InputError message={errors.pic_areas} />
+                </fieldset>
+
                 <Field label="Email" error={errors.email}>
                     <Input
                         type="email"
@@ -468,7 +542,9 @@ function UserPanel({
                 )}
 
                 {!adminSite && !data.is_admin && errors.role_ids && (
-                    <p className="-mt-1 text-[12px] text-destructive">{errors.role_ids}</p>
+                    <p className="-mt-1 text-[12px] text-destructive">
+                        {errors.role_ids}
+                    </p>
                 )}
 
                 {!adminSite && data.is_admin && (
@@ -490,7 +566,9 @@ function UserPanel({
                                             'role_ids',
                                             v
                                                 ? [...data.role_ids, r.id]
-                                                : data.role_ids.filter((x) => x !== r.id),
+                                                : data.role_ids.filter(
+                                                      (x) => x !== r.id,
+                                                  ),
                                         )
                                     }
                                 />
@@ -506,14 +584,20 @@ function UserPanel({
                         ))}
                         {data.role_ids.length === 0 && (
                             <p className="text-[12px] text-warning">
-                                Tanpa peran, admin ini tidak dapat membuka halaman admin apa pun.
+                                Tanpa peran, admin ini tidak dapat membuka
+                                halaman admin apa pun.
                             </p>
                         )}
-                        <a href="/admin/roles" className="self-start text-[12px] font-semibold hover:underline">
+                        <a
+                            href="/admin/roles"
+                            className="self-start text-[12px] font-semibold hover:underline"
+                        >
                             Kelola peran →
                         </a>
                         {(errors.role_ids || errors['role_ids.0']) && (
-                            <p className="text-[12px] text-destructive">{errors.role_ids ?? errors['role_ids.0']}</p>
+                            <p className="text-[12px] text-destructive">
+                                {errors.role_ids ?? errors['role_ids.0']}
+                            </p>
                         )}
                     </fieldset>
                 )}
@@ -594,6 +678,7 @@ export default function AdminUsers({
     sites,
     admin_site,
     role_options = [],
+    pic_area_options = {},
     level_counts,
 }: Props) {
     const canManage = useCan()('system.users.manage');
@@ -708,23 +793,23 @@ export default function AdminUsers({
                         />
                         <div className="flex gap-2">
                             {canManage && (
-<>
-                                <button
-                                    type="button"
-                                    onClick={() => setImportOpen(true)}
-                                    className={adminButton}
-                                >
-                                    Impor Excel
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => setPanel('new')}
-                                    className={adminButtonPrimary}
-                                >
-                                    <Plus /> Tambah pengguna
-                                </button>
-                            </>
-)}
+                                <>
+                                    <button
+                                        type="button"
+                                        onClick={() => setImportOpen(true)}
+                                        className={adminButton}
+                                    >
+                                        Impor Excel
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setPanel('new')}
+                                        className={adminButtonPrimary}
+                                    >
+                                        <Plus /> Tambah pengguna
+                                    </button>
+                                </>
+                            )}
                             <MoreMenu>
                                 <DropdownMenuItem asChild>
                                     <a href={exportUrl}>
@@ -844,9 +929,12 @@ export default function AdminUsers({
                                         return (
                                             <tr
                                                 key={u.id}
-                                                onClick={() => canManage && setPanel(u)}
+                                                onClick={() =>
+                                                    canManage && setPanel(u)
+                                                }
                                                 className={cn(
-                                                    canManage && 'cursor-pointer',
+                                                    canManage &&
+                                                        'cursor-pointer',
                                                     rowClass(
                                                         editingId === u.id,
                                                     ),
@@ -865,11 +953,17 @@ export default function AdminUsers({
                                                                 ) => {
                                                                     e.stopPropagation();
 
-                                                                    if (canManage) {
-setPanel(u);
-}
+                                                                    if (
+                                                                        canManage
+                                                                    ) {
+                                                                        setPanel(
+                                                                            u,
+                                                                        );
+                                                                    }
                                                                 }}
-                                                                disabled={!canManage}
+                                                                disabled={
+                                                                    !canManage
+                                                                }
                                                                 className="block max-w-[220px] truncate text-left font-bold hover:underline disabled:cursor-default disabled:no-underline"
                                                             >
                                                                 {u.name}
@@ -899,8 +993,47 @@ setPanel(u);
                                                     </span>
                                                     {u.is_admin && (
                                                         <RoleBadges
-                                                            roles={u.roles ?? []}
+                                                            roles={
+                                                                u.roles ?? []
+                                                            }
                                                         />
+                                                    )}
+                                                    {!!u.pic_areas?.length && (
+                                                        <span
+                                                            className="mt-1.5 flex flex-wrap gap-1"
+                                                            aria-label="PIC area"
+                                                        >
+                                                            {u.pic_areas.map(
+                                                                (k) => {
+                                                                    const [
+                                                                        site,
+                                                                        area,
+                                                                    ] =
+                                                                        k.split(
+                                                                            ':',
+                                                                        );
+
+                                                                    return (
+                                                                        <span
+                                                                            key={
+                                                                                k
+                                                                            }
+                                                                            className="rounded-full bg-accent-soft px-2 py-0.5 text-[10px] font-semibold whitespace-nowrap"
+                                                                        >
+                                                                            PIC{' '}
+                                                                            {pic_area_options[
+                                                                                area
+                                                                            ] ??
+                                                                                area}
+                                                                            {sites.length >
+                                                                            1
+                                                                                ? ` · ${site}`
+                                                                                : ''}
+                                                                        </span>
+                                                                    );
+                                                                },
+                                                            )}
+                                                        </span>
                                                     )}
                                                 </td>
                                                 <td className="whitespace-nowrap">
@@ -938,6 +1071,7 @@ setPanel(u);
                         sites={sites}
                         adminSite={admin_site}
                         roleOptions={role_options}
+                        picAreaOptions={pic_area_options}
                         onClose={() => setPanel(null)}
                         onDelete={(u) => setToDelete(u)}
                     />

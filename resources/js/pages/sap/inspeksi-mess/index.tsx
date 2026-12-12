@@ -4,6 +4,7 @@ import type { InspeksiPage } from '@/components/inspeksi/inspeksi-list';
 
 type Props = {
     myRecords: InspeksiPage;
+    pendingApproval: InspeksiPage;
     pendingReInspeksi: InspeksiPage;
     selesaiAsRI: InspeksiPage;
 };

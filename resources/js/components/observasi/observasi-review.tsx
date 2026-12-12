@@ -9,6 +9,8 @@ export type ObservasiRecord = {
     id: number;
     user: UserInfo;
     penanggung_jawab: UserInfo | null;
+    pekerja?: UserInfo | null;
+    atasan?: UserInfo | null;
     tanggal: string;
     jenis_pekerjaan: string;
     lokasi_kerja: string;
@@ -244,6 +246,12 @@ export function ObservasiReview({ record }: { record: ObservasiRecord }) {
             label: 'Penanggung jawab',
             value: record.penanggung_jawab?.name ?? '—',
         },
+        ...(record.pekerja
+            ? [{ label: 'Pekerja diobservasi', value: record.pekerja.name }]
+            : []),
+        ...(record.atasan
+            ? [{ label: 'Atasan pekerja', value: record.atasan.name }]
+            : []),
         { label: 'Lokasi kerja', value: record.lokasi_kerja },
         { label: 'Jenis pekerjaan', value: record.jenis_pekerjaan },
         { label: 'Peralatan', value: record.peralatan_digunakan || '—' },

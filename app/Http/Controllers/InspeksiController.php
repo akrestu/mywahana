@@ -38,11 +38,16 @@ class InspeksiController extends Controller
                 'my_page',
             ),
             'pendingReInspeksi' => $this->paginate(
-                fn (Builder $q) => $q->where('re_inspektor_id', $userId)->where('status', 'menunggu_re_inspeksi'),
+                // Menunggu keputusan user: approval PIC area atau re-inspeksi.
+                fn (Builder $q) => $q->where(fn ($q) => $q
+                    ->where(fn ($ri) => $ri->where('re_inspektor_id', $userId)->where('status', 'menunggu_re_inspeksi'))
+                    ->orWhere(fn ($pic) => $pic->where('pic_id', $userId)->where('status', 'menunggu_approval_pic'))),
                 'ri_page',
             ),
             'selesaiAsRI' => $this->paginate(
-                fn (Builder $q) => $q->where('re_inspektor_id', $userId)->whereIn('status', ['selesai', 'ditolak']),
+                fn (Builder $q) => $q->where(fn ($q) => $q
+                    ->where(fn ($ri) => $ri->where('re_inspektor_id', $userId)->whereIn('status', ['selesai', 'ditolak']))
+                    ->orWhere(fn ($pic) => $pic->where('pic_id', $userId)->where('status', '!=', 'menunggu_approval_pic'))),
                 'ri_done_page',
             ),
         ]);

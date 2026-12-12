@@ -21,21 +21,42 @@ import { useDraft } from '@/hooks/use-draft';
 import { cn } from '@/lib/utils';
 
 type UserInfo = {
+    id?: number;
     name: string;
     nik?: string | null;
     jabatan?: string | null;
     site?: string | null;
 };
+type Level = 'nonstaff' | 'staff' | 'srstaff';
 type StaffUser = {
     id: number;
     name: string;
     nik?: string | null;
     jabatan?: string | null;
     site?: string | null;
+    participation_level?: Level | null;
+    departemen?: string | null;
     sites: string[];
 };
 type SiteOption = { value: string; label: string; locations?: string[] | null };
-type Props = { user: UserInfo; staffUsers: StaffUser[]; sites: SiteOption[] };
+type Props = {
+    user: UserInfo;
+    staffUsers: StaffUser[];
+    workers: StaffUser[];
+    sites: SiteOption[];
+};
+
+const LEVEL_LABEL: Record<Level, string> = {
+    nonstaff: 'Non staff',
+    staff: 'Staff',
+    srstaff: 'Sr. staff',
+};
+
+/** Same rule as the backend: nonstaff → staff/sr.staff, staff and sr.staff → sr.staff. */
+const atasanLevelsFor = (level?: Level | null): Level[] =>
+    level === 'staff' || level === 'srstaff'
+        ? ['srstaff']
+        : ['staff', 'srstaff'];
 
 type ChecklistVal = 'aman' | 'beresiko' | '';
 
@@ -202,6 +223,8 @@ const CHECKLIST_CATEGORIES = [
 type FormData = {
     site: string;
     penanggung_jawab_id: string;
+    pekerja_id: string;
+    atasan_id: string;
     tanggal: string;
     jenis_pekerjaan: string;
     lokasi_kerja: string;
@@ -354,6 +377,7 @@ function ChecklistToggle({
 export default function ObservasiKeselamatanCreate({
     user,
     staffUsers,
+    workers,
     sites,
 }: Props) {
     const today = new Date().toLocaleDateString('en-CA', {
@@ -367,6 +391,8 @@ export default function ObservasiKeselamatanCreate({
             ? user.site!
             : (sites[0]?.value ?? ''),
         penanggung_jawab_id: '',
+        pekerja_id: '',
+        atasan_id: '',
         tanggal: today,
         jenis_pekerjaan: '',
         lokasi_kerja: '',
@@ -446,12 +472,16 @@ export default function ObservasiKeselamatanCreate({
     const step1OK = !!(
         data.site &&
         data.tanggal &&
+        data.pekerja_id &&
+        data.atasan_id &&
         data.jenis_pekerjaan &&
         data.lokasi_kerja
     );
     const missing = Object.entries({
         Site: data.site,
         Tanggal: data.tanggal,
+        Pekerja: data.pekerja_id,
+        Atasan: data.atasan_id,
         'Jenis pekerjaan': data.jenis_pekerjaan,
         'Lokasi kerja': data.lokasi_kerja,
     })
@@ -459,6 +489,16 @@ export default function ObservasiKeselamatanCreate({
         .map(([label]) => label);
 
     const staff = staffUsers.filter((u) => u.sites.includes(data.site));
+    const siteWorkers = workers.filter((u) => u.sites.includes(data.site));
+    const pekerja = siteWorkers.find((u) => String(u.id) === data.pekerja_id);
+    const atasanLevels = atasanLevelsFor(pekerja?.participation_level);
+    const atasanOptions = staff.filter(
+        (u) =>
+            u.id !== pekerja?.id &&
+            u.id !== user.id &&
+            atasanLevels.includes(u.participation_level ?? 'nonstaff') &&
+            (!pekerja?.departemen || u.departemen === pekerja.departemen),
+    );
     const selectedPj = staff.find(
         (u) => String(u.id) === data.penanggung_jawab_id,
     );
@@ -493,6 +533,8 @@ export default function ObservasiKeselamatanCreate({
                         'jenis_pekerjaan',
                         'lokasi_kerja',
                         'penanggung_jawab_id',
+                        'pekerja_id',
+                        'atasan_id',
                     ].some((k) => k in errs)
                 ) {
                     setStep(1);
@@ -567,6 +609,8 @@ export default function ObservasiKeselamatanCreate({
                                                 site,
                                                 lokasi_kerja: '',
                                                 penanggung_jawab_id: '',
+                                                pekerja_id: '',
+                                                atasan_id: '',
                                             }))
                                         }
                                         placeholder="Pilih site"
@@ -587,6 +631,85 @@ export default function ObservasiKeselamatanCreate({
                                 </div>
                             </div>
 
+                            <SectionLabel>
+                                Pekerja yang diobservasi
+                            </SectionLabel>
+                            <ComboField
+                                id="pekerja"
+                                label="Pekerja"
+                                value={data.pekerja_id}
+                                options={siteWorkers.map((u) => ({
+                                    value: String(u.id),
+                                    label: u.name,
+                                    sub: [
+                                        u.jabatan,
+                                        LEVEL_LABEL[
+                                            u.participation_level ?? 'nonstaff'
+                                        ],
+                                    ]
+                                        .filter(Boolean)
+                                        .join(' · '),
+                                }))}
+                                onChange={(v) =>
+                                    setData((d) => ({
+                                        ...d,
+                                        pekerja_id: v,
+                                        atasan_id: '',
+                                    }))
+                                }
+                                placeholder="Pilih pekerja"
+                                searchPlaceholder="Cari nama…"
+                                disabled={!data.site}
+                                error={errors.pekerja_id}
+                            />
+                            <ComboField
+                                id="atasan"
+                                label="Atasan pekerja (approval)"
+                                value={data.atasan_id}
+                                options={atasanOptions.map((u) => ({
+                                    value: String(u.id),
+                                    label: u.name,
+                                    sub: [
+                                        u.jabatan,
+                                        LEVEL_LABEL[
+                                            u.participation_level ?? 'nonstaff'
+                                        ],
+                                    ]
+                                        .filter(Boolean)
+                                        .join(' · '),
+                                }))}
+                                onChange={(v) => setData('atasan_id', v)}
+                                placeholder={
+                                    pekerja
+                                        ? 'Pilih atasan'
+                                        : 'Pilih pekerja dulu'
+                                }
+                                searchPlaceholder="Cari nama…"
+                                emptyText="Tidak ada atasan dengan level yang sesuai di site ini."
+                                disabled={!pekerja}
+                                error={errors.atasan_id}
+                            />
+                            {pekerja && (
+                                <p className="-mt-2 text-xs text-muted-foreground">
+                                    Pekerja{' '}
+                                    {
+                                        LEVEL_LABEL[
+                                            pekerja.participation_level ??
+                                                'nonstaff'
+                                        ]
+                                    }{' '}
+                                    → atasan level{' '}
+                                    {atasanLevels
+                                        .map((l) => LEVEL_LABEL[l])
+                                        .join(' / ')}
+                                    {pekerja.departemen
+                                        ? `, departemen ${pekerja.departemen}`
+                                        : ''}
+                                    .
+                                </p>
+                            )}
+
+                            <SectionLabel>Pekerjaan</SectionLabel>
                             <div className="flex flex-col gap-1.5">
                                 <Label
                                     htmlFor="jenis_pekerjaan"

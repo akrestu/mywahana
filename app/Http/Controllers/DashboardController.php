@@ -90,12 +90,16 @@ class DashboardController extends Controller
         // Target partisipasi
         $target = app(UserTargetService::class)->build($user, $now);
 
-        // Pending re-inspeksi per tipe (user sebagai re-inspektor/PJ)
+        // Pending re-inspeksi / approval PIC per tipe (user sebagai re-inspektor atau PIC area)
         $pendingReInspeksi = [
-            'kantor' => InspeksiKantor::where('re_inspektor_id', $user->id)->where('status', 'menunggu_re_inspeksi')->count(),
-            'tambang' => InspeksiTambang::where('re_inspektor_id', $user->id)->where('status', 'menunggu_re_inspeksi')->count(),
-            'workshop' => InspeksiWorkshop::where('re_inspektor_id', $user->id)->where('status', 'menunggu_re_inspeksi')->count(),
-            'mess' => InspeksiMess::where('re_inspektor_id', $user->id)->where('status', 'menunggu_re_inspeksi')->count(),
+            'kantor' => InspeksiKantor::where(fn ($q) => $q->where('re_inspektor_id', $user->id)->where('status', 'menunggu_re_inspeksi'))
+                ->orWhere(fn ($q) => $q->where('pic_id', $user->id)->where('status', 'menunggu_approval_pic'))->count(),
+            'tambang' => InspeksiTambang::where(fn ($q) => $q->where('re_inspektor_id', $user->id)->where('status', 'menunggu_re_inspeksi'))
+                ->orWhere(fn ($q) => $q->where('pic_id', $user->id)->where('status', 'menunggu_approval_pic'))->count(),
+            'workshop' => InspeksiWorkshop::where(fn ($q) => $q->where('re_inspektor_id', $user->id)->where('status', 'menunggu_re_inspeksi'))
+                ->orWhere(fn ($q) => $q->where('pic_id', $user->id)->where('status', 'menunggu_approval_pic'))->count(),
+            'mess' => InspeksiMess::where(fn ($q) => $q->where('re_inspektor_id', $user->id)->where('status', 'menunggu_re_inspeksi'))
+                ->orWhere(fn ($q) => $q->where('pic_id', $user->id)->where('status', 'menunggu_approval_pic'))->count(),
         ];
 
         // Pending form OK (Observasi Keselamatan) sebagai PJ
@@ -139,10 +143,10 @@ class DashboardController extends Controller
         // Per jenis agar dashboard bisa menautkan ke halaman inspeksi yang tepat.
         $myPendingInspeksi = $isStaff
             ? [
-                'kantor' => InspeksiKantor::where('user_id', $user->id)->where('status', 'menunggu_re_inspeksi')->count(),
-                'tambang' => InspeksiTambang::where('user_id', $user->id)->where('status', 'menunggu_re_inspeksi')->count(),
-                'workshop' => InspeksiWorkshop::where('user_id', $user->id)->where('status', 'menunggu_re_inspeksi')->count(),
-                'mess' => InspeksiMess::where('user_id', $user->id)->where('status', 'menunggu_re_inspeksi')->count(),
+                'kantor' => InspeksiKantor::where('user_id', $user->id)->whereIn('status', ['menunggu_approval_pic', 'menunggu_re_inspeksi', 'revisi'])->count(),
+                'tambang' => InspeksiTambang::where('user_id', $user->id)->whereIn('status', ['menunggu_approval_pic', 'menunggu_re_inspeksi', 'revisi'])->count(),
+                'workshop' => InspeksiWorkshop::where('user_id', $user->id)->whereIn('status', ['menunggu_approval_pic', 'menunggu_re_inspeksi', 'revisi'])->count(),
+                'mess' => InspeksiMess::where('user_id', $user->id)->whereIn('status', ['menunggu_approval_pic', 'menunggu_re_inspeksi', 'revisi'])->count(),
             ]
             : null;
 

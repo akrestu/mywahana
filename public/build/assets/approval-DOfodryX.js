@@ -1,0 +1,1 @@
+import{a as e,o as t}from"./createLucideIcon-CiD0N09W.js";import{t as n}from"./inspeksi-detail-g6OEuCz6.js";import{t as r}from"./checklists-Cb-OEZJ6.js";var i=t(),a=e();function o(e){let t=(0,i.c)(3),{kind:o,record:s}=e,c=r[o],l;return t[0]!==s||t[1]!==c?(l=(0,a.jsx)(n,{config:c,record:s}),t[0]=s,t[1]=c,t[2]=l):l=t[2],l}export{o as default};

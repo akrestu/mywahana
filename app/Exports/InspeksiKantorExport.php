@@ -42,6 +42,8 @@ class InspeksiKantorExport implements FromQuery, ShouldAutoSize, WithHeadings, W
             'selesai' => 'Selesai',
             'ditolak' => 'Ditolak',
             'menunggu_re_inspeksi' => 'Menunggu Re-Inspeksi',
+            'menunggu_approval_pic' => 'Menunggu Approval PIC',
+            'revisi' => 'Revisi',
             default => $row->status,
         };
 

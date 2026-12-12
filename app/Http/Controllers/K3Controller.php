@@ -36,8 +36,9 @@ class K3Controller extends Controller
             $inspeksi = collect(self::INSPEKSI)->map(fn ($model) => [
                 'bulan_ini' => $model::where('user_id', $user->id)
                     ->whereMonth('tanggal', $now->month)->whereYear('tanggal', $now->year)->count(),
-                'menunggu_re_inspeksi' => $model::where('re_inspektor_id', $user->id)
-                    ->where('status', 'menunggu_re_inspeksi')->count(),
+                // Menunggu tindakan user: re-inspeksi atau approval PIC.
+                'menunggu_re_inspeksi' => $model::where(fn ($q) => $q->where('re_inspektor_id', $user->id)->where('status', 'menunggu_re_inspeksi'))
+                    ->orWhere(fn ($q) => $q->where('pic_id', $user->id)->where('status', 'menunggu_approval_pic'))->count(),
             ]);
         }
 
